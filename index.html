@@ -1,0 +1,3123 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FTMO Risk Sniper — Trading Discipline Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #060911;
+            color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .arcade-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 8px 18px rgba(0, 0, 0, 0.35);
+        }
+        .arcade-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            filter: brightness(1.08);
+        }
+        .arcade-btn:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+        }
+        .arcade-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        #skyCanvasWrapper {
+            position: relative;
+            width: 100%;
+            height: 250px;
+            border-radius: 1rem;
+            overflow: hidden;
+            box-shadow: 0 15px 35px -10px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+        }
+        @media (max-width: 640px) {
+            #skyCanvasWrapper {
+                height: 215px;
+            }
+        }
+        #fiboCanvasWrapper {
+            position: relative;
+            width: 100%;
+            height: 340px;
+            border-radius: 0.85rem;
+            overflow: hidden;
+            background: #070b14;
+            border: 1px solid rgba(51, 65, 85, 0.85);
+        }
+        @media (max-width: 640px) {
+            #fiboCanvasWrapper {
+                height: 280px;
+            }
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        @keyframes pulseBorder {
+            0%, 100% { border-color: rgba(244, 63, 94, 0.9); box-shadow: 0 0 18px rgba(244, 63, 94, 0.35); }
+            50% { border-color: rgba(251, 191, 36, 0.9); box-shadow: 0 0 8px rgba(251, 191, 36, 0.2); }
+        }
+        .storm-alert {
+            animation: pulseBorder 1.5s infinite;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-[#060911] text-slate-100">
+
+    <!-- Top HUD -->
+    <header class="w-full max-w-6xl mx-auto px-3 pt-3 pb-2">
+        <div class="bg-slate-900/95 backdrop-blur-md border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl">
+            <!-- Row 1: Title, Stage, System Date/Time, Controls -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-slate-950 font-black text-lg shadow-lg shadow-amber-500/20">
+                        🎯
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 class="font-extrabold text-sm sm:text-base tracking-tight text-white">FTMO RISK SNIPER</h1>
+                            <span id="stageBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+                                1-Р ШАТ: CHALLENGE
+                            </span>
+                            <span id="stageDaysBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 mono">
+                                Шат 1: 0/4 өдөр
+                            </span>
+                        </div>
+                        <p id="headerSubtitle" class="text-[11px] text-slate-400">
+                            Ажиглалт: <span class="text-sky-400 font-bold">Asia 2 / London 3 / NY 4</span> • Spread/Swap: <span class="text-rose-400 font-bold">-$0.50 ~ -$50.00</span> • Улирал: <span id="seasonBadgeSubtitle" class="text-cyan-300 font-bold">Өвлийн цас</span>
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="historyNavBtn" class="px-2.5 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-[11px] font-extrabold text-sky-300 transition flex items-center gap-1">
+                        📊 <span id="historyNavBtnText">History (0)</span>
+                    </button>
+                    <button id="certsBtn" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-[11px] font-extrabold text-amber-300 transition flex items-center gap-1">
+                        🏅 <span id="certsBtnText">Сертификат (0)</span>
+                    </button>
+                    <button id="langToggleBtn" class="px-2.5 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-500/50 text-[11px] font-extrabold text-indigo-200 transition flex items-center gap-1">
+                        🌐 <span id="langLabel">MN / EN</span>
+                    </button>
+                    <button id="speedToggleBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-amber-300 transition">
+                        ⏱️ Хурд: 1x (Default)
+                    </button>
+                    <div class="px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700/70 text-xs flex flex-wrap items-center gap-2">
+                        <span id="weatherIconHud">☀️</span>
+                        <span id="realDateBadge" class="mono text-[11px] font-bold text-slate-200">2026-12-05</span>
+                        <span id="weekdayBadge" class="px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-500/40 text-[11px] font-extrabold text-sky-300">
+                            Гараг
+                        </span>
+                        <span id="realClockBadge" class="mono text-[11px] font-bold text-amber-300">00:00:00</span>
+                        <span class="text-slate-600">|</span>
+                        <span id="dayLabelHud" class="text-slate-400">Өдөр:</span>
+                        <span id="dayCounter" class="mono font-bold text-white">1</span>
+                        <span id="dayMoodBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-emerald-300">
+                            🧘 Энгийн өдөр
+                        </span>
+                        <span class="text-slate-600">|</span>
+                        <span id="weatherStatusHud" class="font-semibold text-emerald-400">Цаг агаар тогтуун</span>
+                    </div>
+                    <button id="muteBtn" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition" title="Mute/Unmute">
+                        🔊
+                    </button>
+                    <button id="rulesBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+                        📜 Дүрэм
+                    </button>
+                </div>
+            </div>
+
+            <!-- Row 2: 4 Core Metrics -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-3">
+                <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-2.5">
+                    <div class="flex justify-between items-center text-[11px] text-slate-400 mb-1">
+                        <span id="lblBalance">ОДООГИЙН БАЛАНС</span>
+                        <span id="pnlPercentBadge" class="mono font-bold text-slate-400">0.00%</span>
+                    </div>
+                    <div id="balanceDisplay" class="mono text-lg sm:text-xl font-extrabold text-white">$100,000.00</div>
+                    <div id="payoutSummarySub" class="text-[11px] text-amber-400 mt-0.5 mono">Таталт: $0.00 | Spread/Swap: -$0.00</div>
+                </div>
+
+                <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-2.5">
+                    <div class="flex justify-between items-center text-[11px] text-slate-400 mb-1">
+                        <span><span id="lblTarget">ЗОРИЛГО</span> (<span id="targetLabelText">+10%</span>)</span>
+                        <span id="targetValueDisplay" class="mono font-bold text-emerald-400">$110,000.00</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+                        <div id="targetProgressBar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                    <div class="flex justify-between text-[11px] mt-1">
+                        <span id="lblRemaining" class="text-slate-400">Үлдсэн / Хоног:</span>
+                        <span id="targetRemainingText" class="mono font-semibold text-emerald-300">$10,000.00</span>
+                    </div>
+                </div>
+
+                <div id="personalDailyCard" class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-2.5 transition-all">
+                    <div class="flex justify-between items-center text-[11px] text-slate-400 mb-1">
+                        <span id="lblPersonalDaily" class="font-bold text-amber-300">ӨДРИЙН ХЯЗГААР (2%)</span>
+                        <span id="personalDailyLossText" class="mono font-bold text-amber-400">$0.00 / $2,000</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+                        <div id="personalDailyBar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                    <div class="flex justify-between text-[11px] mt-1">
+                        <span id="lblDailyStop" class="text-slate-400">Өдрийн зогсох цэг:</span>
+                        <span id="personalDailyFloorText" class="mono font-semibold text-amber-300">$98,000.00</span>
+                    </div>
+                </div>
+
+                <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-2.5">
+                    <div class="flex justify-between items-center text-[11px] text-slate-400 mb-1">
+                        <span id="lblOverallLimit">FTMO НИЙТ ЛИМИТ (10%)</span>
+                        <span id="maxLossAmountText" class="mono font-bold text-rose-400">$0.00 / $10,000</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+                        <div id="maxLossBar" class="h-full bg-gradient-to-r from-orange-500 to-red-600 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                    <div class="flex justify-between text-[11px] mt-1">
+                        <span id="lblFloor" class="text-slate-400">Доод цэг:</span>
+                        <span id="lblFloorVal" class="mono font-semibold text-rose-300">$90,000.00</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Discipline Warning Banner -->
+    <div id="warningBanner" class="hidden w-full max-w-6xl mx-auto px-3 pb-2">
+        <div class="bg-rose-950/90 border-2 border-rose-500 rounded-2xl p-3 flex items-center justify-between gap-3 shadow-lg storm-alert">
+            <div class="flex items-center gap-3">
+                <span class="text-2xl">❄️</span>
+                <div>
+                    <div id="warningBannerTitle" class="text-xs sm:text-sm font-black text-rose-300 uppercase">САХИЛГА БАТЫН АНХААРУУЛГА!</div>
+                    <div id="warningBannerDesc" class="text-xs text-rose-100 mt-0.5">Та дүрмээ зөрчсөн тул цаг агаар муудаж, цасан шуурга эхэллээ!</div>
+                </div>
+            </div>
+            <button id="dismissWarningBtn" class="px-3 py-1.5 rounded-xl bg-rose-500/30 hover:bg-rose-500/50 border border-rose-400/50 text-xs font-bold text-white shrink-0">
+                Ойлголоо
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="w-full max-w-6xl mx-auto px-3 flex-1 flex flex-col gap-3">
+        
+        <!-- 1. Sky, Weather, Session Cycle & Sniper Canvas -->
+        <div id="skyCanvasWrapper">
+            <canvas id="skyCanvas"></canvas>
+
+            <div class="absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                <div class="flex items-center gap-1.5 bg-slate-950/85 backdrop-blur-md border border-slate-700/80 p-1 rounded-xl">
+                    <div id="pillAsia" class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all">
+                        <span>🌅</span> <span>ASIA (2)</span>
+                    </div>
+                    <span class="text-slate-600 text-xs">→</span>
+                    <div id="pillLondon" class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all">
+                        <span>☀️</span> <span>LONDON (3)</span>
+                    </div>
+                    <span class="text-slate-600 text-xs">→</span>
+                    <div id="pillNewYork" class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all">
+                        <span>🌇</span> <span>NEW YORK (4)</span>
+                    </div>
+                </div>
+
+                <div class="bg-slate-950/85 backdrop-blur-md border border-slate-700/80 px-3 py-1.5 rounded-xl flex items-center gap-2">
+                    <span id="skyWeatherBadge" class="text-xs font-bold text-emerald-300">☀️ Цэлмэг тэнгэр (Сахилга бат: 100%)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. FIBO ANALYSIS & EXECUTION -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+            
+            <!-- Left Column (7 cols): Fibo Chart & Weekend Mode Banner -->
+            <div class="lg:col-span-7 bg-slate-900/95 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl flex flex-col justify-between gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[11px] font-extrabold">FIBO SNIPER</span>
+                            <h2 id="currentSessionTitle" class="text-sm sm:text-base font-extrabold text-white">ASIA SESSION — Чарт ажиглах</h2>
+                            <span id="scanQuotaBadge" class="mono text-[11px] px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-amber-300 font-bold">
+                                Ажиглалт: 2 / 2
+                            </span>
+                        </div>
+                        <p id="fiboSubInstruction" class="text-[11px] text-slate-400 mt-0.5">
+                            Ажиглалт: <b>Asia 2</b>, <b>London 3</b>, <b>NY 4</b> • Spread & Swap: <span class="text-rose-400 font-semibold">$0.50–$50.00</span>.
+                        </p>
+                    </div>
+
+                    <button id="scanFiboBtn" class="arcade-btn px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-extrabold text-xs flex items-center gap-1.5 shrink-0">
+                        <span id="scanFiboBtnText">🔍 ФИБО АЖИГЛАХ (2/2)</span>
+                    </button>
+                </div>
+
+                <!-- Fibo Live Chart Canvas -->
+                <div id="fiboCanvasWrapper">
+                    <canvas id="fiboCanvas"></canvas>
+
+                    <!-- Weekend Overlay -->
+                    <div id="weekendOverlayBox" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center">
+                        <div class="text-4xl mb-2">₿</div>
+                        <div id="weekendTitle" class="text-base sm:text-lg font-black text-amber-300 mb-1">АМРАЛТЫН ӨДӨР — ЧАРТЫН АЖИГЛАЛТ БАЙХГҮЙ</div>
+                        <p id="weekendDesc" class="text-xs text-slate-300 max-w-md mb-4">
+                            Амралтын өдрүүдэд үндсэн сешний ажиглалт хийгдэхгүй. Та <b>"Session алгасах (30с)"</b> дарж эсвэл <b>"₿ BTC багаар нээх / хаах"</b> товчоор өдрөө тоолуулж ахиулж болно!
+                        </p>
+                        <div class="flex flex-wrap items-center justify-center gap-2.5">
+                            <button id="weekendBtcBtn" class="arcade-btn px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-xs">
+                                ₿ BTC БАГААР НЭЭХ / ХААХ (+1 ӨДӨР)
+                            </button>
+                            <button id="weekendSkipBtn" class="arcade-btn px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-extrabold text-xs">
+                                ⏭️ SESSION АЛГАСАХ (30С)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Session Transition 30s Live Chart Wait Banner -->
+                    <div id="sessionWaitBanner" class="hidden absolute top-2.5 left-2.5 right-2.5 bg-slate-950/90 backdrop-blur-md border border-amber-500/50 rounded-xl px-3 py-2 flex items-center justify-between gap-2 shadow-lg">
+                        <div class="flex items-center gap-2">
+                            <span class="animate-pulse text-base">🕯️</span>
+                            <div>
+                                <div id="sessionWaitTitle" class="text-xs font-extrabold text-amber-300">ДАРААГИЙН SESSION ХҮЛЭЭЖ БАЙНА...</div>
+                                <div id="sessionWaitSub" class="text-[11px] text-slate-400">30 секунд гүйж дууссаны дараа дараагийн Session рүү автоматаар орно</div>
+                            </div>
+                        </div>
+                        <div class="mono text-sm font-black text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-lg shrink-0" id="sessionWaitTimerText">
+                            30.0с
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Fibo Diagnosis Box -->
+                <div id="fiboDiagnosisBox" class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <span id="diagnosisIcon" class="text-xl">🕯️</span>
+                        <div>
+                            <div id="diagnosisTitle" class="text-xs font-extrabold text-slate-300">Чарт амьдаар хөдөлж байна — Ажиглалт хийнэ үү</div>
+                            <div id="diagnosisSub" class="text-[11px] text-slate-400">"ФИБО АЖИГЛАХ" дарж BUY/SELL чиглэл болон Limit түвшингээ харна уу.</div>
+                        </div>
+                    </div>
+                    <span id="sessionTradeCountBadge" class="mono text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold shrink-0">
+                        Оролт: 0 / 1
+                    </span>
+                </div>
+            </div>
+
+            <!-- Right Column (5 cols): Order Execution, BTC Micro Open/Close, Skip Session (30s) + Certificates & Log -->
+            <div class="lg:col-span-5 bg-slate-900/95 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl flex flex-col gap-3">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span id="lblEntryHeader" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Гүйцэтгэлийн Төрөл (Market / Limit / BTC):</span>
+                        <span id="activeSetupTag" class="mono text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-bold">БҮТЭЦ ХҮЛЭЭГДЭЖ БАЙНА</span>
+                    </div>
+                    
+                    <div class="space-y-2">
+                        <!-- 1. Quick Instant Market Buy / Sell -->
+                        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
+                            <div class="flex items-center justify-between text-[10px] mb-1.5">
+                                <span id="lblMarketHeader" class="font-bold text-slate-300">⚡ ШУУД MARKET BUY / SELL</span>
+                                <span id="lblMarketHint" class="text-amber-400 font-semibold">1 даралт • Spread & Swap</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button id="marketBuyBtn" class="arcade-btn py-2 px-2.5 rounded-lg bg-gradient-to-r from-emerald-600 to-emerald-500 text-slate-950 font-black text-xs flex items-center justify-between">
+                                    <span>⚡ MARKET BUY</span>
+                                    <span class="mono text-[10px] bg-slate-950/20 px-1.5 py-0.5 rounded">0.5%</span>
+                                </button>
+                                <button id="marketSellBtn" class="arcade-btn py-2 px-2.5 rounded-lg bg-gradient-to-r from-rose-600 to-rose-500 text-white font-black text-xs flex items-center justify-between">
+                                    <span>⚡ MARKET SELL</span>
+                                    <span class="mono text-[10px] bg-slate-950/25 px-1.5 py-0.5 rounded">0.5%</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 2. Precision Limit Buy / Sell -->
+                        <div class="bg-indigo-950/35 border border-indigo-500/40 rounded-xl p-2.5">
+                            <div class="flex items-center justify-between text-[10px] mb-1.5">
+                                <span id="lblLimitHeader" class="font-extrabold text-sky-300">🎯 LIMIT BUY / SELL (ФИБО ТҮВШИН)</span>
+                                <span id="lblLimitHint" class="text-emerald-400 font-bold">+15% Edge & 1:4/1:8 TP</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5 mb-2">
+                                <div>
+                                    <label id="lblLimitLevelSelect" class="block text-[9px] text-slate-400 mb-0.5">LIMIT ХАНШИЙН ТҮВШИН:</label>
+                                    <select id="limitFibSelect" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] mono text-white font-bold focus:outline-none focus:border-sky-400">
+                                        <option value="0.2_0.4">0.2 & 0.4 (Шууд Давхар 1%)</option>
+                                        <option value="0.2_S">0.2 (Шууд Дан 0.5% | 1:8)</option>
+                                        <option value="2.4">2.4 (Сөрсөн Дан 0.5%)</option>
+                                        <option value="0.3">0.3 (Үндсэн Давхар 1%)</option>
+                                        <option value="3.8_S">3.8→2.4 (Нэргүй Дан 0.5%)</option>
+                                        <option value="3.8_D">3.8→2.4 & 1 (Нэргүй Давхар 1%)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label id="lblLimitRRSelect" class="block text-[9px] text-slate-400 mb-0.5">ЗОРИЛГО (TP / R:R):</label>
+                                    <select id="limitRRSelect" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] mono text-white font-bold focus:outline-none focus:border-sky-400">
+                                        <option value="DOUBLE_4_8">Давхар 1:4 & 1:8 (1%)</option>
+                                        <option value="SINGLE_4">Дан 1:4 R:R (0.5%)</option>
+                                        <option value="SINGLE_8">Дан 1:8 R:R (0.5%)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button id="limitBuyBtn" class="arcade-btn py-2 px-2.5 rounded-lg bg-gradient-to-r from-sky-500 to-teal-500 text-slate-950 font-black text-xs flex items-center justify-between">
+                                    <span>🎯 LIMIT BUY</span>
+                                    <span class="mono text-[10px] bg-slate-950/20 px-1.5 py-0.5 rounded">SNIPER</span>
+                                </button>
+                                <button id="limitSellBtn" class="arcade-btn py-2 px-2.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-xs flex items-center justify-between">
+                                    <span>🎯 LIMIT SELL</span>
+                                    <span class="mono text-[10px] bg-slate-950/20 px-1.5 py-0.5 rounded">SNIPER</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 3. BTC Micro Open/Close + Session Алгасах (30s) -->
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="btcMicroBtn" class="arcade-btn py-2 px-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-extrabold text-[11px] flex flex-col items-center justify-center text-center">
+                                <span id="btcBtnLabel">₿ BTC БАГААР НЭЭХ / ХААХ</span>
+                                <span id="btcBtnSub" class="text-[9px] font-normal text-amber-300/80">Бага эрсдэл • Нээж шууд хаана</span>
+                            </button>
+
+                            <button id="skipSessionBtn" class="arcade-btn py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-extrabold text-[11px] flex flex-col items-center justify-center text-center">
+                                <span id="skipBtnLabel">⏭️ SESSION АЛГАСАХ (30С)</span>
+                                <span id="skipBtnSub" class="text-[9px] font-normal text-slate-400">30с гүйгээд дараагийн session</span>
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="endDayBtn" class="arcade-btn py-2 px-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-extrabold text-[11px] flex flex-col items-center justify-center text-center">
+                                <span id="endDayBtnLabel">🌇 ӨДРИЙГ ДУУСГАХ</span>
+                                <span id="endDayBtnSub" class="text-[9px] font-normal text-indigo-100/80">30с гүйгээд дараагийн өдөр</span>
+                            </button>
+
+                            <button id="withdrawProfitBtn" class="arcade-btn py-2 px-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-[11px] flex flex-col items-center justify-center text-center">
+                                <span id="withdrawBtnLabel">💸 АШИГ ТАТАХ (14Х+)</span>
+                                <span id="withdrawBtnSub" class="text-[9px] font-semibold text-slate-950/80">3+ шат • ≥14 хоног арилжаа</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Trade & Discipline History Log -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 flex-1 flex flex-col min-h-[195px]">
+                    <div class="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800 pb-2 mb-2 shrink-0">
+                        <span id="lblHistoryHeader" class="font-bold">ОРОЛТ & САХИЛГА БАТЫН ТҮҮХ</span>
+                        <span id="winRateStat" class="mono font-bold text-sky-400">Win: 0% (0/0)</span>
+                    </div>
+                    <div id="tradeLogList" class="flex-1 h-44 max-h-56 overflow-y-auto space-y-1.5 text-[11px] pr-1">
+                        <div id="initialLogMsg" class="text-slate-500 italic">Системийн өнөөдрийн бодит өдрөөр эхэллээ...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2.5 REALISTIC TRADE HISTORY TABLE (DATE ONLY, SPLIT DOUBLE ENTRIES, NO PRICE/TIME) -->
+        <section id="tradeHistorySection" class="bg-slate-900/95 border border-sky-500/30 rounded-2xl p-3.5 sm:p-4 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">📊</span>
+                    <div>
+                        <h2 id="lblHistoryTableTitle" class="text-sm sm:text-base font-extrabold text-sky-300">
+                            АРИЛЖААНЫ ТҮҮХ (TRADE HISTORY)
+                        </h2>
+                        <p id="historySectionSub" class="text-[11px] text-slate-400">
+                            Үнэ ба цаг харагдахгүй • Зөвхөн Өдөр, Session, Buy/Sell, Лот (1:8 нь 1:4-өөс ~2x өндөр), R:R, SL/TP болон Үр дүн (Давхар оролт тусдаа мөр)
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="historyCountBadge" class="mono px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-300">
+                        Нийт: 0
+                    </span>
+                    <span id="historyNetBadge" class="mono px-3 py-1 rounded-lg bg-sky-500/15 border border-sky-400/40 text-xs font-black text-sky-300">
+                        Үр дүн: $0.00
+                    </span>
+                </div>
+            </div>
+
+            <div class="mt-3 overflow-x-auto max-h-72 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/90">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead class="sticky top-0 bg-slate-900/95 backdrop-blur border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
+                        <tr>
+                            <th class="py-2.5 px-3 font-bold">#</th>
+                            <th id="thTime" class="py-2.5 px-3 font-bold">Өдөр</th>
+                            <th id="thSession" class="py-2.5 px-3 font-bold">Session</th>
+                            <th id="thSide" class="py-2.5 px-3 font-bold">Buy / Sell</th>
+                            <th id="thLot" class="py-2.5 px-3 font-bold">Лот</th>
+                            <th id="thRR" class="py-2.5 px-3 font-bold">R:R</th>
+                            <th id="thOutcome" class="py-2.5 px-3 font-bold">SL / TP</th>
+                            <th id="thResult" class="py-2.5 px-3 font-bold text-right">Үр дүн</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tradeHistoryTableBody" class="divide-y divide-slate-800/70 mono text-[11px]">
+                        <tr id="emptyHistoryRow">
+                            <td colspan="8" class="py-6 px-4 text-center font-sans text-xs text-slate-500 italic">
+                                Одоогоор хаагдсан арилжаа алга байна. Арилжаа хиймэгц энд бүртгэгдэнэ.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 3. CERTIFICATES SECTION (14-Day Withdrawals + Total Withdrawals) -->
+        <section id="certificatesSection" class="bg-slate-900/95 border border-amber-500/30 rounded-2xl p-3.5 sm:p-4 shadow-xl mb-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">🏅</span>
+                    <div>
+                        <h2 id="certsSectionTitle" class="text-sm sm:text-base font-extrabold text-amber-300">
+                            FTMO PAYOUT СЕРТИФИКАТУУД (14 ХОНОГИЙН ТАТАЛТУУД & НИЙТ ДҮН)
+                        </h2>
+                        <p id="certsSectionSub" class="text-[11px] text-slate-400">
+                            3-р шатнаас эхлэн 14 хоног арилжаа хийсэн бүх таталтын тусдаа сертификат болон нийт таталтын дүн энд харагдана.
+                        </p>
+                    </div>
+                </div>
+                <div id="totalPayoutCertBadge" class="mono px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-xs font-black text-amber-300">
+                    НИЙТ ТАТАЛТ: $0.00
+                </div>
+            </div>
+
+            <div id="certificatesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-3">
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer id="footerReminder" class="w-full max-w-6xl mx-auto px-3 py-2 text-center text-[11px] text-slate-500">
+        Системийн бодит цаг, өдөр, гарагаас эхэлнэ • Хурд 1x (Default) • Монголын өвлийн цаг агаар (цас / цасан шуурга) • Бүх SL/TP арилжаанаас $0.50–$50.00 Spread & Swap 2 оронгийн бутархайгаар хасагдана.
+    </footer>
+
+    <!-- Modal -->
+    <div id="modalOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-lg w-full p-6 shadow-2xl text-center relative max-h-[90vh] overflow-y-auto">
+            <div id="modalIcon" class="text-5xl mb-3">🏆</div>
+            <h2 id="modalTitle" class="text-xl sm:text-2xl font-black text-white mb-2">Гарчиг</h2>
+            <div id="modalBody" class="text-xs sm:text-sm text-slate-300 space-y-2.5 mb-6 text-left bg-slate-950/80 p-4 rounded-2xl border border-slate-800">
+            </div>
+            <button id="modalActionBtn" class="arcade-btn w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-sm sm:text-base">
+                ҮРГЭЛЖЛҮҮЛЭХ
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 0. MONEY & REAL-TIME SYSTEM DATE HELPERS
+        // ==========================================
+        function formatMoney(num) {
+            return Number(num).toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function formatSignedMoney(num) {
+            const absFormatted = formatMoney(Math.abs(num));
+            return num >= 0 ? `+$${absFormatted}` : `-$${absFormatted}`;
+        }
+
+        function generateSpreadAndSwap() {
+            const raw = 0.50 + Math.random() * 49.50;
+            return Math.round(raw * 100) / 100;
+        }
+
+        function generateRealisticLot(isMicroBtc = false) {
+            const raw = isMicroBtc
+                ? (0.50 + Math.random() * 0.15)
+                : (0.50 + Math.random() * 0.50);
+            return (Math.round(raw * 100) / 100).toFixed(2);
+        }
+
+        function generateDoubleEntryLots() {
+            const baseRaw = 0.40 + Math.random() * 0.25; // 1:4 leg: 0.40 - 0.65
+            const lot1 = Math.round(baseRaw * 100) / 100;
+            const multiplier = 1.92 + Math.random() * 0.16; // ~2x higher for 1:8 leg
+            const lot2 = Math.round((lot1 * multiplier) * 100) / 100;
+            return {
+                lot1: lot1.toFixed(2),
+                lot2: lot2.toFixed(2)
+            };
+        }
+
+        function getMonFirstWeekdayIndex(dateObj) {
+            const d = dateObj.getDay();
+            return (d + 6) % 7;
+        }
+
+        function formatSystemDate(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function formatSystemTime(dateObj) {
+            const hh = String(dateObj.getHours()).padStart(2, '0');
+            const mm = String(dateObj.getMinutes()).padStart(2, '0');
+            const ss = String(dateObj.getSeconds()).padStart(2, '0');
+            return `${hh}:${mm}:${ss}`;
+        }
+
+        function isMongoliaWinter(dateObj) {
+            const m = dateObj.getMonth();
+            return m === 11 || m === 0 || m === 1;
+        }
+
+        // ==========================================
+        // 1. BILINGUAL DICTIONARY (MN / EN)
+        // ==========================================
+        let currentLang = 'mn';
+
+        const WEEKDAYS = {
+            mn: ['Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба', 'Ням'],
+            en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        };
+
+        const I18N = {
+            mn: {
+                langLabel: 'MN / EN',
+                headerSubtitle: 'Ажиглалт: <span class="text-sky-400 font-bold">Asia 2 / London 3 / NY 4</span> • Spread/Swap: <span class="text-rose-400 font-bold">-$0.50 ~ -$50.00</span> • Улирал: <span class="text-cyan-300 font-bold">Монголын өвөл (Цас / Цасан шуурга)</span>',
+                speedLabel: (scale) => scale === 1 ? '⏱️ Хурд: 1x (Default)' : '⏱️ Хурд: 5x',
+                dayLabel: 'Өдөр:',
+                rulesBtn: '📜 Дүрэм',
+                dismissBtn: 'Ойлголоо',
+                lblBalance: 'ОДООГИЙН БАЛАНС',
+                lblTarget: 'ЗОРИЛГО',
+                lblRemaining: 'Үлдсэн / Хоног:',
+                lblPersonalDaily: 'ӨДРИЙН ХЯЗГААР (2%)',
+                lblDailyStop: 'Өдрийн зогсох цэг:',
+                lblOverallLimit: 'FTMO НИЙТ ЛИМИТ (10%)',
+                lblFloor: 'Доод цэг:',
+                fiboSubInstruction: 'Ажиглалт: <b>Asia 2</b>, <b>London 3</b>, <b>NY 4</b> • Spread & Swap: <span class="text-rose-400 font-semibold">$0.50–$50.00</span>.',
+                sessionWaitSub: '30 секунд гүйж дууссаны дараа дараагийн Session рүү автоматаар орно',
+                lblEntryHeader: 'Гүйцэтгэлийн Төрөл (Market / Limit / BTC):',
+                waitingStructureTag: 'БҮТЭЦ ХҮЛЭЭГДЭЖ БАЙНА',
+                lblMarketHeader: '⚡ ШУУД MARKET BUY / SELL',
+                lblMarketHint: '1 даралт • Spread & Swap',
+                lblLimitHeader: '🎯 LIMIT BUY / SELL (ФИБО ТҮВШИН)',
+                lblLimitHint: '+15% Edge & 1:4/1:8 TP',
+                lblLimitLevelSelect: 'LIMIT ХАНШИЙН ТҮВШИН:',
+                lblLimitRRSelect: 'ЗОРИЛГО (TP / R:R):',
+                btcBtnLabel: '₿ BTC БАГААР НЭЭХ / ХААХ',
+                btcBtnSub: 'Бага эрсдэл • Нээж шууд хаана',
+                skipBtnLabel: '⏭️ SESSION АЛГАСАХ (30С)',
+                skipBtnSub: '30с гүйгээд дараагийн session',
+                endDayBtnLabel: '🌇 ӨДРИЙГ ДУУСГАХ',
+                endDayBtnSub: '30с гүйгээд дараагийн өдөр',
+                withdrawBtnLabel: '💸 АШИГ ТАТАХ (14Х+)',
+                withdrawBtnSub: '3+ шат • ≥14 хоног арилжаа',
+                lblHistoryHeader: 'ОРОЛТ & САХИЛГА БАТЫН ТҮҮХ',
+                certsSectionTitle: 'FTMO PAYOUT СЕРТИФИКАТУУД (14 ХОНОГИЙН ТАТАЛТУУД & НИЙТ ДҮН)',
+                certsSectionSub: '3-р шатнаас эхлэн 14 хоног арилжаа хийсэн бүх таталтын тусдаа сертификат болон нийт таталтын дүн энд харагдана.',
+                footerReminder: 'Системийн бодит цаг, өдөр, гарагаас эхэлнэ • Хурд 1x (Default) • Монголын өвлийн цаг агаарт бороо биш цас орно • Бүх SL/TP арилжаанаас $0.50–$50.00 Spread & Swap 2 оронгийн бутархайгаар хасагдана.',
+                sessionTimes: ['Өглөө (08:00 - 14:00)', 'Өдөр (15:00 - 20:00)', 'Үдэш (21:00 - 02:00)'],
+                scanQuota: (left, max) => `Ажиглалт: ${left} / ${max}`,
+                entryQuota: (used) => `Оролт: ${used} / 1`,
+                scanBtnWaitSession: (sec) => `⏳ ХҮЛЭЭЖ БАЙНА (${sec}с)`,
+                scanBtnWeekend: '🏖️ АМРАЛТЫН ӨДӨР (АЖИГЛАЛТГҮЙ)',
+                scanBtnCooldown: (sec, left) => `⏱️ ХҮЛЭЭХ: ${sec}с (${left})`,
+                scanBtnDone: '🚫 АЖИГЛАЛТ ДУУССАН (0)',
+                scanBtnReady: (left, max) => `🔍 ФИБО АЖИГЛАХ (${left}/${max})`,
+                weatherStatus: [
+                    'Өвлийн тэнгэр цэлмэг',
+                    'Хүйтэн үүлэрхэг сэрэмжлүүлэг',
+                    'Цас орж байна (Дүрэм зөрчсөн)',
+                    'ЦАСАН ШУУРГА!'
+                ],
+                weatherSky: (score) => [
+                    `☀️ Өвлийн тэнгэр цэлмэг (Сахилга бат: ${score}%)`,
+                    `⛅ Хүйтэн үүлэрхэг (Сахилга бат: ${score}%)`,
+                    `🌨️ Цас орж байна (Сахилга бат: ${score}%)`,
+                    `❄️ ЦАСАН ШУУРГА! (Сахилга бат: ${score}%)`
+                ],
+                defaultDiagTitle: 'Чарт амьдаар хөдөлж байна — Ажиглалт хийнэ үү',
+                defaultDiagSub: '"ФИБО АЖИГЛАХ" дарж BUY/SELL чиглэл болон Limit түвшингээ харна уу.',
+                rulesTitle: 'ТОГЛООМЫН БҮХ ДҮРМИЙН ТОЙМ',
+                rulesBtnClose: 'ОЙЛГОЛОО, ТОГЛООМ РУУ БУЦАХ',
+                rulesBody: `<div class="space-y-2 text-xs">
+                    <ul class="list-disc pl-4 space-y-1.5">
+                        <li><b>Эрсдэлийн хязгаар:</b> Өдрийн хувийн зогсох цэг <b>2% ($2,000)</b>, FTMO өдрийн дээд алдагдал <b>5% ($5,000)</b>, нийт алдагдлын доод цэг <b>10% ($90,000)</b>.</li>
+                        <li><b>Session & 30 секундийн шилжилт:</b> Ажлын өдрүүдэд <b>Asia (2)</b>, <b>London (3)</b>, <b>New York (4)</b> ажиглалттай (хооронд нь <b>10с</b> хүлээнэ). <b>Session алгасах</b> эсвэл <b>Өдрийг дуусгах</b> дарахад <b>30 секунд</b> гүйж дараагийн session/өдөр рүү орно.</li>
+                        <li><b>Гүйцэтгэлийн төрөл (Market / Limit / BTC багаар нээж хаах):</b> Фибо түвшин & R:R тохируулсан Limit захиалга илүү давуу талтай. <b>BTC багаар нээх / хаах</b> товчоор бага эрсдэлтэй арилжаа хийж өдөр тоолуулж ахиулна.</li>
+                        <li><b>Spread & Swap шимтгэл:</b> Арилжаа бүрээс <b>$0.50 – $50.00</b> хүртэлх 2 оронгийн бутархайгаар бодит шимтгэл хасагдана.</li>
+                        <li><b>Шат, 4 & 14 хоногийн дүрэм, Сертификат:</b> 1-р шат (+10%) ба 2-р шат (+5%) тус бүр багадаа <b>4 өдөр</b> арилжаа хийнэ. 3-р шатнаас эхлэн багадаа <b>14 өдөр</b> арилжаа хийсний дараа ашиг татаж (80%), сертификатаа авна.</li>
+                        <li><b>Өвлийн цаг агаар & Системийн цаг:</b> Монголын өвлийн улиралд дүрэм зөрчихөд бороо биш <b>цас болон цасан шуурга</b> орно. Системийн бодит цагаар эхэлж, хурд анх <b>1x (Default)</b> байна.</li>
+                    </ul>
+                </div>`
+            },
+            en: {
+                langLabel: 'EN / MN',
+                headerSubtitle: 'Scans: <span class="text-sky-400 font-bold">Asia 2 / London 3 / NY 4</span> • Spread/Swap: <span class="text-rose-400 font-bold">-$0.50 ~ -$50.00</span> • Season: <span class="text-cyan-300 font-bold">Mongolia Winter (Snow / Blizzard)</span>',
+                speedLabel: (scale) => scale === 1 ? '⏱️ Speed: 1x (Default)' : '⏱️ Speed: 5x',
+                dayLabel: 'Day:',
+                rulesBtn: '📜 Rules',
+                dismissBtn: 'Got It',
+                lblBalance: 'CURRENT BALANCE',
+                lblTarget: 'TARGET',
+                lblRemaining: 'Remaining / Days:',
+                lblPersonalDaily: 'DAILY LIMIT (2%)',
+                lblDailyStop: 'Daily Stop Level:',
+                lblOverallLimit: 'FTMO MAX LIMIT (10%)',
+                lblFloor: 'Min Equity Floor:',
+                fiboSubInstruction: 'Scans: <b>Asia 2</b>, <b>London 3</b>, <b>NY 4</b> • Spread & Swap: <span class="text-rose-400 font-semibold">$0.50–$50.00</span>.',
+                sessionWaitSub: '30s live chart timer running before entering the next session',
+                lblEntryHeader: 'Execution Type (Market / Limit / BTC Micro):',
+                waitingStructureTag: 'AWAITING STRUCTURE',
+                lblMarketHeader: '⚡ INSTANT MARKET BUY / SELL',
+                lblMarketHint: '1-Click • Spread & Swap',
+                lblLimitHeader: '🎯 LIMIT BUY / SELL (FIBO LEVEL)',
+                lblLimitHint: '+15% Edge & 1:4/1:8 TP',
+                lblLimitLevelSelect: 'LIMIT ENTRY FIB LEVEL:',
+                lblLimitRRSelect: 'TARGET (TP / R:R):',
+                btcBtnLabel: '₿ BTC MICRO OPEN / CLOSE',
+                btcBtnSub: 'Small size • Opens & closes trade',
+                skipBtnLabel: '⏭️ SKIP SESSION (30S)',
+                skipBtnSub: '30s timer → next session',
+                endDayBtnLabel: '🌇 END TRADING DAY',
+                endDayBtnSub: '30s timer → next day',
+                withdrawBtnLabel: '💸 WITHDRAW (14D+)',
+                withdrawBtnSub: 'Stage 3+ • ≥14 active days',
+                lblHistoryHeader: 'ENTRIES & DISCIPLINE HISTORY',
+                certsSectionTitle: 'FTMO PAYOUT CERTIFICATES (14-DAY WITHDRAWALS & TOTAL AMOUNT)',
+                certsSectionSub: 'Individual certificates for each 14-day payout cycle from Stage 3+ plus your total withdrawn amount.',
+                footerReminder: 'Starts on System Real Date & Time • Speed: 1x Default (5x toggle) • Mongolia winter weather shows snow & blizzard instead of rain • Every SL/TP deducts $0.50–$50.00 Spread & Swap with 2 decimals.',
+                sessionTimes: ['Morning (08:00 - 14:00)', 'Afternoon (15:00 - 20:00)', 'Evening (21:00 - 02:00)'],
+                scanQuota: (left, max) => `Scans: ${left} / ${max}`,
+                entryQuota: (used) => `Entries: ${used} / 1`,
+                scanBtnWaitSession: (sec) => `⏳ WAITING (${sec}s)`,
+                scanBtnWeekend: '🏖️ WEEKEND (NO FIBO SCAN)',
+                scanBtnCooldown: (sec, left) => `⏱️ COOLDOWN: ${sec}s (${left})`,
+                scanBtnDone: '🚫 NO SCANS LEFT (0)',
+                scanBtnReady: (left, max) => `🔍 SCAN FIBO (${left}/${max})`,
+                weatherStatus: [
+                    'Clear Winter Sky',
+                    'Cold Cloudy Warning',
+                    'Snowing (Rule Broken)',
+                    'SNOW BLIZZARD!'
+                ],
+                weatherSky: (score) => [
+                    `☀️ Clear Winter Sky (Discipline: ${score}%)`,
+                    `⛅ Cold Cloudy (Discipline: ${score}%)`,
+                    `🌨️ Snowing (Discipline: ${score}%)`,
+                    `❄️ SNOW BLIZZARD! (Discipline: ${score}%)`
+                ],
+                defaultDiagTitle: 'Live chart moving — Scan for setup',
+                defaultDiagSub: 'Click "SCAN FIBO" to identify BUY/SELL direction and exact Limit levels.',
+                rulesTitle: 'COMPLETE RULES SUMMARY',
+                rulesBtnClose: 'GOT IT, BACK TO SIMULATOR',
+                rulesBody: `<div class="space-y-2 text-xs">
+                    <ul class="list-disc pl-4 space-y-1.5">
+                        <li><b>Drawdown Limits:</b> Personal daily stop <b>2% ($2,000)</b>, FTMO daily limit <b>5% ($5,000)</b>, and max overall drawdown floor <b>10% ($90,000)</b>.</li>
+                        <li><b>Sessions & 30s Transition:</b> Weekdays feature <b>Asia (2)</b>, <b>London (3)</b>, and <b>New York (4)</b> scans with a <b>10s</b> scan cooldown; <b>Skip Session</b> or <b>End Day</b> runs a <b>30s</b> timer into the next session/day.</li>
+                        <li><b>Execution Types (Market / Limit / BTC Micro Open & Close):</b> Matching Fib level & R:R boosts Limit edge. <b>BTC Micro Open / Close</b> opens and closes a small Bitcoin trade and counts as an active trading day.</li>
+                        <li><b>Spread & Swap:</b> Every trade deducts a 2-decimal <b>Spread & Swap</b> fee between <b>$0.50 and $50.00</b>.</li>
+                        <li><b>Stages, 4 & 14-Day Rules & Certificates:</b> Stages 1 (+10%) and 2 (+5%) require ≥<b>4 trading days</b> each. From Stage 3+, complete ≥<b>14 trading days</b> to withdraw profit (80%) and receive certificates.</li>
+                        <li><b>Mongolia Winter Weather & System Clock:</b> In Mongolia's winter, rule violations bring <b>snow & blizzard</b> instead of rain. Starts on system clock at <b>1x</b> default speed.</li>
+                    </ul>
+                </div>`
+            }
+        };
+
+        // ==========================================
+        // 2. SOUND ENGINE (Web Audio API)
+        // ==========================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playTone(freq, type, duration, vol = 0.14, slideFreq = null) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                if (slideFreq) {
+                    osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+                }
+
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            }
+            playScan() { this.playTone(480, 'sine', 0.12, 0.12, 720); }
+            playLaserFire(isLimit) {
+                if (isLimit) {
+                    this.playTone(880, 'sine', 0.14, 0.16, 320);
+                    setTimeout(() => this.playTone(1180, 'triangle', 0.12, 0.14, 540), 50);
+                } else {
+                    this.playTone(420, 'sawtooth', 0.14, 0.14, 160);
+                }
+            }
+            playWin(big = false) {
+                this.playTone(523.25, 'sine', 0.14, 0.18);
+                setTimeout(() => this.playTone(659.25, 'sine', 0.14, 0.18), 85);
+                setTimeout(() => this.playTone(783.99, 'sine', 0.24, 0.22), 170);
+                if (big) {
+                    setTimeout(() => this.playTone(1046.5, 'triangle', 0.38, 0.24), 260);
+                }
+            }
+            playPartialWin() {
+                this.playTone(440, 'sine', 0.13, 0.15);
+                setTimeout(() => this.playTone(587.33, 'sine', 0.22, 0.18), 95);
+            }
+            playLoss() { this.playTone(210, 'sawtooth', 0.24, 0.14, 105); }
+            playThunderWarning() {
+                this.playTone(130, 'sawtooth', 0.45, 0.22, 55);
+                setTimeout(() => this.playTone(95, 'square', 0.5, 0.2, 42), 160);
+            }
+            playReadyChime() {
+                this.playTone(587.33, 'sine', 0.12, 0.12);
+                setTimeout(() => this.playTone(880, 'sine', 0.18, 0.14), 90);
+            }
+            playSkipGood() {
+                this.playTone(587.33, 'sine', 0.12, 0.12);
+                setTimeout(() => this.playTone(783.99, 'sine', 0.18, 0.14), 90);
+            }
+            playStageClear() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((n, idx) => {
+                    setTimeout(() => this.playTone(n, 'triangle', 0.26, 0.2), idx * 110);
+                });
+            }
+            playGameOver() {
+                [330, 293.66, 261.63, 196].forEach((n, idx) => {
+                    setTimeout(() => this.playTone(n, 'sawtooth', 0.3, 0.16), idx * 150);
+                });
+            }
+        }
+        const sound = new SoundEngine();
+
+        // ==========================================
+        // 3. STAGES, SESSIONS & SYSTEM-TIME STATE
+        // ==========================================
+        const SESSIONS = [
+            { id: 'ASIA', name: 'ASIA SESSION', sunProgress: 0.2, maxScans: 2 },
+            { id: 'LONDON', name: 'LONDON SESSION', sunProgress: 0.52, maxScans: 3 },
+            { id: 'NEWYORK', name: 'NEW YORK SESSION', sunProgress: 0.84, maxScans: 4 }
+        ];
+
+        function getInitialSessionBySystemHour(hour) {
+            if (hour >= 8 && hour < 15) return 0;
+            if (hour >= 15 && hour < 21) return 1;
+            return 2;
+        }
+
+        function getStageConfig(stageNum) {
+            if (stageNum === 1) {
+                return {
+                    stage: 1,
+                    nameMn: '1-Р ШАТ: CHALLENGE',
+                    nameEn: 'STAGE 1: CHALLENGE',
+                    targetPct: '+10%',
+                    targetProfit: 10000,
+                    targetBalance: 110000,
+                    minDaysRequired: 4,
+                    isFunded: false
+                };
+            }
+            if (stageNum === 2) {
+                return {
+                    stage: 2,
+                    nameMn: '2-Р ШАТ: VERIFICATION',
+                    nameEn: 'STAGE 2: VERIFICATION',
+                    targetPct: '+5%',
+                    targetProfit: 5000,
+                    targetBalance: 105000,
+                    minDaysRequired: 4,
+                    isFunded: false
+                };
+            }
+            const fundedCycle = stageNum - 2;
+            return {
+                stage: stageNum,
+                nameMn: `${stageNum}-Р ШАТ: FUNDED (${fundedCycle}-Р 14 ХОНОГ)`,
+                nameEn: `STAGE ${stageNum}: FUNDED (14D CYCLE #${fundedCycle})`,
+                targetPct: '14D PAYOUT',
+                targetProfit: 5000,
+                targetBalance: 105000,
+                minDaysRequired: 14,
+                isFunded: true,
+                fundedCycle
+            };
+        }
+
+        const initialNow = new Date();
+
+        const state = {
+            currentStageNum: 1,
+            balance: 100000.00,
+            dayStartBalance: 100000.00,
+            overallFloor: 90000.00,
+            personalDailyLimit: 2000.00,
+            ftmoDailyLimit: 5000.00,
+
+            simDate: new Date(initialNow.getFullYear(), initialNow.getMonth(), initialNow.getDate()),
+            dayCount: 1,
+            weekdayIndex: getMonFirstWeekdayIndex(initialNow),
+            sessionIdx: getInitialSessionBySystemHour(initialNow.getHours()),
+            timeScale: 1,
+
+            totalFeesPaid: 0.00,
+
+            stageTradingDays: { 1: 0, 2: 0, 3: 0, 4: 0 },
+            tradedTodayFlag: false,
+            stage2StartedEarlyOnDay4: false,
+
+            totalWithdrawn: 0.00,
+            certificates: [],
+
+            dayCondition: {
+                type: 'NORMAL',
+                labelMn: '🧘 Энгийн өдөр',
+                labelEn: '🧘 Normal Day',
+                shortTextMn: 'Сэтгэл санаа тогтвортой — Дүрмийн дагуу ажиллана',
+                shortTextEn: 'Calm mindset — Trade according to rules',
+                isNoTradeDay: false
+            },
+
+            isSessionWaiting: false,
+            sessionWaitRemaining: 0,
+            sessionWaitTotal: 30,
+            pendingNextSessionIdx: 0,
+            pendingNewDay: false,
+
+            scansUsedInSession: 0,
+            scanCooldownRemaining: 0,
+            scanCooldownTotal: 10,
+
+            fiboScanned: false,
+            currentSetup: null,
+            tradesInCurrentSession: 0,
+
+            liveCandles: [],
+            liveCandleTickTimer: 0,
+
+            weatherSeverity: 0,
+            disciplineScore: 100,
+            violationsCount: 0,
+
+            totalTrades: 0,
+            winningTrades: 0,
+            lowestBalance: 100000.00,
+            tradeHistory: [],
+            detailedTrades: [],
+            isPaused: false,
+            gameEnded: false,
+
+            sunXRatio: 0.2,
+            dronePulse: 0,
+            energyBeams: [],
+            particles: [],
+            shockwaves: [],
+            floatingTexts: [],
+            clouds: [],
+            snowFlakes: [],
+            stars: [],
+            lightningFlash: 0
+        };
+
+        function isWeekend() {
+            return state.weekdayIndex === 5 || state.weekdayIndex === 6;
+        }
+
+        function getStageDays(stageNum) {
+            return state.stageTradingDays[stageNum] || 0;
+        }
+
+        function recordTradingDayActivity() {
+            if (!state.tradedTodayFlag) {
+                state.tradedTodayFlag = true;
+                state.stageTradingDays[state.currentStageNum] = (state.stageTradingDays[state.currentStageNum] || 0) + 1;
+
+                if (
+                    state.currentStageNum === 1 &&
+                    state.stageTradingDays[1] >= 4 &&
+                    !state.stage2StartedEarlyOnDay4
+                ) {
+                    state.stage2StartedEarlyOnDay4 = true;
+                    state.stageTradingDays[2] = (state.stageTradingDays[2] || 0) + 1;
+                    const msg = currentLang === 'en'
+                        ? '📌 Stage 1 reached 4 days! Stage 2 day counter has started counting (Day 1/4 for Stage 2).'
+                        : '📌 1-р шат 4 өдөр боллоо! 2-р шат өдрөө тоолж эхэллээ (2-р шат: 1/4 өдөр).';
+                    addLogEntry(msg, 0, 'GOOD');
+                }
+            }
+        }
+
+        // ==========================================
+        // 4. DOM ELEMENTS
+        // ==========================================
+        const skyCanvas = document.getElementById('skyCanvas');
+        const skyCtx = skyCanvas.getContext('2d');
+        const skyWrapper = document.getElementById('skyCanvasWrapper');
+
+        const fiboCanvas = document.getElementById('fiboCanvas');
+        const fiboCtx = fiboCanvas.getContext('2d');
+        const fiboWrapper = document.getElementById('fiboCanvasWrapper');
+
+        const el = {
+            stageBadge: document.getElementById('stageBadge'),
+            stageDaysBadge: document.getElementById('stageDaysBadge'),
+            headerSubtitle: document.getElementById('headerSubtitle'),
+            certsBtn: document.getElementById('certsBtn'),
+            certsBtnText: document.getElementById('certsBtnText'),
+            langToggleBtn: document.getElementById('langToggleBtn'),
+            langLabel: document.getElementById('langLabel'),
+            speedToggleBtn: document.getElementById('speedToggleBtn'),
+            weatherIconHud: document.getElementById('weatherIconHud'),
+            realDateBadge: document.getElementById('realDateBadge'),
+            weekdayBadge: document.getElementById('weekdayBadge'),
+            realClockBadge: document.getElementById('realClockBadge'),
+            dayLabelHud: document.getElementById('dayLabelHud'),
+            dayCounter: document.getElementById('dayCounter'),
+            dayMoodBadge: document.getElementById('dayMoodBadge'),
+            weatherStatusHud: document.getElementById('weatherStatusHud'),
+            lblBalance: document.getElementById('lblBalance'),
+            balanceDisplay: document.getElementById('balanceDisplay'),
+            payoutSummarySub: document.getElementById('payoutSummarySub'),
+            pnlPercentBadge: document.getElementById('pnlPercentBadge'),
+            lblTarget: document.getElementById('lblTarget'),
+            targetLabelText: document.getElementById('targetLabelText'),
+            targetValueDisplay: document.getElementById('targetValueDisplay'),
+            targetProgressBar: document.getElementById('targetProgressBar'),
+            lblRemaining: document.getElementById('lblRemaining'),
+            targetRemainingText: document.getElementById('targetRemainingText'),
+            lblPersonalDaily: document.getElementById('lblPersonalDaily'),
+            personalDailyLossText: document.getElementById('personalDailyLossText'),
+            personalDailyBar: document.getElementById('personalDailyBar'),
+            lblDailyStop: document.getElementById('lblDailyStop'),
+            personalDailyFloorText: document.getElementById('personalDailyFloorText'),
+            lblOverallLimit: document.getElementById('lblOverallLimit'),
+            maxLossAmountText: document.getElementById('maxLossAmountText'),
+            maxLossBar: document.getElementById('maxLossBar'),
+            lblFloor: document.getElementById('lblFloor'),
+            warningBanner: document.getElementById('warningBanner'),
+            warningBannerTitle: document.getElementById('warningBannerTitle'),
+            warningBannerDesc: document.getElementById('warningBannerDesc'),
+            dismissWarningBtn: document.getElementById('dismissWarningBtn'),
+            pillAsia: document.getElementById('pillAsia'),
+            pillLondon: document.getElementById('pillLondon'),
+            pillNewYork: document.getElementById('pillNewYork'),
+            skyWeatherBadge: document.getElementById('skyWeatherBadge'),
+            currentSessionTitle: document.getElementById('currentSessionTitle'),
+            fiboSubInstruction: document.getElementById('fiboSubInstruction'),
+            scanQuotaBadge: document.getElementById('scanQuotaBadge'),
+            scanFiboBtn: document.getElementById('scanFiboBtn'),
+            scanFiboBtnText: document.getElementById('scanFiboBtnText'),
+            weekendOverlayBox: document.getElementById('weekendOverlayBox'),
+            weekendTitle: document.getElementById('weekendTitle'),
+            weekendDesc: document.getElementById('weekendDesc'),
+            weekendBtcBtn: document.getElementById('weekendBtcBtn'),
+            weekendSkipBtn: document.getElementById('weekendSkipBtn'),
+            sessionWaitBanner: document.getElementById('sessionWaitBanner'),
+            sessionWaitTitle: document.getElementById('sessionWaitTitle'),
+            sessionWaitSub: document.getElementById('sessionWaitSub'),
+            sessionWaitTimerText: document.getElementById('sessionWaitTimerText'),
+            diagnosisIcon: document.getElementById('diagnosisIcon'),
+            diagnosisTitle: document.getElementById('diagnosisTitle'),
+            diagnosisSub: document.getElementById('diagnosisSub'),
+            sessionTradeCountBadge: document.getElementById('sessionTradeCountBadge'),
+            lblEntryHeader: document.getElementById('lblEntryHeader'),
+            activeSetupTag: document.getElementById('activeSetupTag'),
+            lblMarketHeader: document.getElementById('lblMarketHeader'),
+            lblMarketHint: document.getElementById('lblMarketHint'),
+            marketBuyBtn: document.getElementById('marketBuyBtn'),
+            marketSellBtn: document.getElementById('marketSellBtn'),
+            lblLimitHeader: document.getElementById('lblLimitHeader'),
+            lblLimitHint: document.getElementById('lblLimitHint'),
+            lblLimitLevelSelect: document.getElementById('lblLimitLevelSelect'),
+            lblLimitRRSelect: document.getElementById('lblLimitRRSelect'),
+            limitFibSelect: document.getElementById('limitFibSelect'),
+            limitRRSelect: document.getElementById('limitRRSelect'),
+            limitBuyBtn: document.getElementById('limitBuyBtn'),
+            limitSellBtn: document.getElementById('limitSellBtn'),
+            btcMicroBtn: document.getElementById('btcMicroBtn'),
+            btcBtnLabel: document.getElementById('btcBtnLabel'),
+            btcBtnSub: document.getElementById('btcBtnSub'),
+            skipSessionBtn: document.getElementById('skipSessionBtn'),
+            skipBtnLabel: document.getElementById('skipBtnLabel'),
+            skipBtnSub: document.getElementById('skipBtnSub'),
+            endDayBtn: document.getElementById('endDayBtn'),
+            endDayBtnLabel: document.getElementById('endDayBtnLabel'),
+            endDayBtnSub: document.getElementById('endDayBtnSub'),
+            withdrawProfitBtn: document.getElementById('withdrawProfitBtn'),
+            withdrawBtnLabel: document.getElementById('withdrawBtnLabel'),
+            withdrawBtnSub: document.getElementById('withdrawBtnSub'),
+            lblHistoryHeader: document.getElementById('lblHistoryHeader'),
+            winRateStat: document.getElementById('winRateStat'),
+            tradeLogList: document.getElementById('tradeLogList'),
+            certsSectionTitle: document.getElementById('certsSectionTitle'),
+            certsSectionSub: document.getElementById('certsSectionSub'),
+            totalPayoutCertBadge: document.getElementById('totalPayoutCertBadge'),
+            certificatesGrid: document.getElementById('certificatesGrid'),
+            footerReminder: document.getElementById('footerReminder'),
+            muteBtn: document.getElementById('muteBtn'),
+            rulesBtn: document.getElementById('rulesBtn'),
+            modalOverlay: document.getElementById('modalOverlay'),
+            modalIcon: document.getElementById('modalIcon'),
+            modalTitle: document.getElementById('modalTitle'),
+            modalBody: document.getElementById('modalBody'),
+            modalActionBtn: document.getElementById('modalActionBtn')
+        };
+
+        // ==========================================
+        // 5. CANVAS RESIZE & LIVE CANDLES
+        // ==========================================
+        let skyW = 800, skyH = 250;
+        let fiboW = 500, fiboH = 340;
+
+        function initLiveCandles() {
+            state.liveCandles = [];
+            let p = 0.5;
+            for (let i = 0; i < 36; i++) {
+                const delta = (Math.random() - 0.5) * 0.16;
+                const close = Math.max(0.05, Math.min(0.95, p + delta));
+                const high = Math.min(1.05, Math.max(p, close) + Math.random() * 0.06);
+                const low = Math.max(-0.05, Math.min(p, close) - Math.random() * 0.06);
+                state.liveCandles.push({ open: p, close, high, low });
+                p = close;
+            }
+        }
+
+        function tickLiveCandles() {
+            if (state.liveCandles.length === 0) initLiveCandles();
+            const last = state.liveCandles[state.liveCandles.length - 1];
+            const open = last.close;
+            const delta = (Math.random() - 0.5) * 0.18;
+            const close = Math.max(0.05, Math.min(0.95, open + delta));
+            const high = Math.min(1.05, Math.max(open, close) + Math.random() * 0.06);
+            const low = Math.max(-0.05, Math.min(open, close) - Math.random() * 0.06);
+            state.liveCandles.push({ open, close, high, low });
+            if (state.liveCandles.length > 42) {
+                state.liveCandles.shift();
+            }
+        }
+
+        function resizeCanvases() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            const sRect = skyWrapper.getBoundingClientRect();
+            skyW = sRect.width;
+            skyH = sRect.height;
+            skyCanvas.width = skyW * dpr;
+            skyCanvas.height = skyH * dpr;
+            skyCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const fRect = fiboWrapper.getBoundingClientRect();
+            fiboW = fRect.width;
+            fiboH = fRect.height;
+            fiboCanvas.width = fiboW * dpr;
+            fiboCanvas.height = fiboH * dpr;
+            fiboCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            initAtmosphereParticles();
+            if (state.liveCandles.length === 0) initLiveCandles();
+            drawFiboChart();
+        }
+
+        function initAtmosphereParticles() {
+            state.stars = [];
+            for (let i = 0; i < 55; i++) {
+                state.stars.push({
+                    x: Math.random() * skyW,
+                    y: Math.random() * (skyH * 0.65),
+                    r: Math.random() * 1.5 + 0.4,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+            state.clouds = [];
+            for (let i = 0; i < 8; i++) {
+                state.clouds.push({
+                    x: Math.random() * skyW,
+                    y: 35 + Math.random() * 75,
+                    w: 90 + Math.random() * 80,
+                    speed: 12 + Math.random() * 18
+                });
+            }
+            state.snowFlakes = [];
+            for (let i = 0; i < 110; i++) {
+                state.snowFlakes.push({
+                    x: Math.random() * skyW,
+                    y: Math.random() * skyH,
+                    r: 1.4 + Math.random() * 2.4,
+                    speedY: 45 + Math.random() * 75,
+                    driftX: (Math.random() - 0.5) * 35,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvases);
+
+        // ==========================================
+        // 6. FIBO 4 STRUCTURES (SHUUD DAVHAR: 1-0-0.8 vs SHUUD DAN: BATALGAA KHULEEKHGUI OROKH 0.2 | 1:8)
+        // ==========================================
+        function generateEasyFiboSetup() {
+            const roll = Math.random();
+            let type = 'SKIP';
+
+            if (roll < 0.28) type = 'SHUUD';
+            else if (roll < 0.48) type = 'SURSUN';
+            else if (roll < 0.68) type = 'UNDSEN';
+            else if (roll < 0.84) type = 'NERGUI';
+            else type = 'SKIP';
+
+            const direction = Math.random() < 0.5 ? 'BUY' : 'SELL';
+            const isBuy = direction === 'BUY';
+
+            const candles = [];
+            const pushSwing = (from, to, steps, noise = 0.05) => {
+                let cur = from;
+                for (let i = 0; i < steps; i++) {
+                    const target = from + (to - from) * ((i + 1) / steps);
+                    const next = target + (Math.random() - 0.5) * noise * (i === steps - 1 ? 0.15 : 1);
+                    const high = Math.max(cur, next) + Math.random() * 0.05;
+                    const low = Math.min(cur, next) - Math.random() * 0.05;
+                    candles.push({ open: cur, close: next, high, low });
+                    cur = next;
+                }
+            };
+
+            let titleMn = '', titleEn = '';
+            let descMn = '', descEn = '';
+            let shortTagMn = '', shortTagEn = '';
+            let expectedFibCode = '0.2_0.4';
+            let expectedRRCode = 'DOUBLE_4_8';
+            let recommendedMode = 'DOUBLE';
+            let entryMarkers = [];
+            let targetMarkers = [];
+
+            if (type === 'SHUUD') {
+                const isDirectSingle = Math.random() < 0.48;
+                if (isBuy) {
+                    pushSwing(1.0, 0.0, 12, 0.06);
+                    pushSwing(0.0, 0.8, 10, 0.05);
+                } else {
+                    pushSwing(0.0, 1.0, 12, 0.06);
+                    pushSwing(1.0, 0.2, 10, 0.05);
+                }
+
+                if (isDirectSingle) {
+                    expectedFibCode = '0.2_S';
+                    expectedRRCode = 'SINGLE_8';
+                    recommendedMode = 'SINGLE';
+                    shortTagMn = `${direction} LIMIT • ШУУД ДАН (0.2 | 1:8)`;
+                    shortTagEn = `${direction} LIMIT • DIRECT SINGLE (0.2 | 1:8)`;
+                    titleMn = isBuy
+                        ? '🟢 BUY SETUP (ШУУД ДАН): Баталгаа хүлээхгүй орох'
+                        : '🔴 SELL SETUP (ШУУД ДАН): Баталгаа хүлээхгүй орох';
+                    titleEn = isBuy
+                        ? '🟢 BUY SETUP (DIRECT SINGLE): Enter without waiting for confirmation'
+                        : '🔴 SELL SETUP (DIRECT SINGLE): Enter without waiting for confirmation';
+                    descMn = `Шууд дан бүтэц тул баталгаа хүлээхгүйгээр ${direction} Limit-ээ 0.2 (Шууд Дан 0.5% | 1:8) болон Дан 1:8 R:R дээр тохируулж орно.`;
+                    descEn = `Direct single setup: enter without waiting for confirmation using ${direction} Limit at 0.2 (Direct Single 0.5% | 1:8) and Single 1:8 R:R.`;
+                    entryMarkers = [{ fib: 0.2, label: `${direction} DIRECT SINGLE (0.2)`, color: isBuy ? '#34d399' : '#fb7185' }];
+                    targetMarkers = [{ fib: 2.4, label: `${direction} TP 1:8 (2.4)`, color: '#10b981' }];
+                } else {
+                    expectedFibCode = '0.2_0.4';
+                    expectedRRCode = 'DOUBLE_4_8';
+                    recommendedMode = 'DOUBLE';
+                    shortTagMn = `${direction} LIMIT • ШУУД ДАВХАР (0.2 & 0.4)`;
+                    shortTagEn = `${direction} LIMIT • DIRECT DOUBLE (0.2 & 0.4)`;
+                    titleMn = isBuy
+                        ? '🟢 BUY SETUP (ШУУД ДАВХАР): 1 → 0 → 0.8 БҮРДЛЭЭ!'
+                        : '🔴 SELL SETUP (ШУУД ДАВХАР): 1 → 0 → 0.8 БҮРДЛЭЭ!';
+                    titleEn = isBuy
+                        ? '🟢 BUY SETUP (DIRECT DOUBLE): 1 → 0 → 0.8 CONFIRMED!'
+                        : '🔴 SELL SETUP (DIRECT DOUBLE): 1 → 0 → 0.8 CONFIRMED!';
+                    descMn = `Шууд давхар бүтэц тул Limit ${direction}-аа 0.2 & 0.4 түвшинд, Давхар 1:4 & 1:8 дээр тохируулж орно.`;
+                    descEn = `Direct double setup: set Limit ${direction} at 0.2 & 0.4 with Double 1:4 & 1:8 targets.`;
+                    entryMarkers = [
+                        { fib: 0.2, label: `${direction} LIMIT 1 (0.2 | 1:8)`, color: isBuy ? '#34d399' : '#fb7185' },
+                        { fib: 0.4, label: `${direction} LIMIT 2 (0.4 | 1:4)`, color: '#38bdf8' }
+                    ];
+                    targetMarkers = [{ fib: 2.4, label: `${direction} TP (2.4)`, color: '#10b981' }];
+                }
+            } else if (type === 'SURSUN') {
+                if (isBuy) {
+                    pushSwing(0.0, 1.0, 8, 0.05);
+                    pushSwing(1.0, 0.2, 6, 0.04);
+                    pushSwing(0.2, 0.0, 10, 0.06);
+                } else {
+                    pushSwing(1.0, 0.0, 8, 0.05);
+                    pushSwing(0.0, 0.8, 6, 0.04);
+                    pushSwing(0.8, 2.4, 10, 0.07);
+                }
+
+                expectedFibCode = '2.4';
+                expectedRRCode = 'SINGLE_4';
+                recommendedMode = 'SINGLE';
+                shortTagMn = `${direction} LIMIT • СӨРСӨН (2.4→0.6)`;
+                shortTagEn = `${direction} LIMIT • COUNTER (2.4→0.6)`;
+                titleMn = isBuy
+                    ? '🟢 BUY SETUP (СӨРСӨН ОРОЛТ): ХАНШ СӨРСӨН ТҮВШИНД ХҮРЛЭЭ!'
+                    : '🔵 SELL SETUP (СӨРСӨН ОРОЛТ): ХАНШ 2.4 ХҮРЛЭЭ!';
+                titleEn = isBuy
+                    ? '🟢 BUY SETUP (COUNTER ENTRY): PRICE HIT COUNTER ZONE!'
+                    : '🔵 SELL SETUP (COUNTER ENTRY): PRICE HIT 2.4!';
+                descMn = `Limit ${direction}-ээ 2.4 түвшинд, Дан 1:4 R:R дээр тохируулж сөрж орно.`;
+                descEn = `Set Limit ${direction} at 2.4 with Single 1:4 R:R for a precision reversal.`;
+                entryMarkers = [{ fib: 2.4, label: `${direction} LIMIT (2.4)`, color: isBuy ? '#34d399' : '#fb7185' }];
+                targetMarkers = [{ fib: 0.6, label: `${direction} TP (0.6 | 1:4)`, color: '#10b981' }];
+            } else if (type === 'UNDSEN') {
+                if (isBuy) {
+                    pushSwing(1.0, 0.0, 6, 0.04);
+                    pushSwing(0.0, 0.8, 5, 0.04);
+                    pushSwing(0.8, 2.4, 7, 0.05);
+                    pushSwing(2.4, 0.3, 8, 0.05);
+                } else {
+                    pushSwing(0.0, 1.0, 6, 0.04);
+                    pushSwing(1.0, 0.2, 5, 0.04);
+                    pushSwing(0.2, 0.0, 7, 0.05);
+                    pushSwing(0.0, 0.3, 8, 0.05);
+                }
+
+                expectedFibCode = '0.3';
+                expectedRRCode = 'DOUBLE_4_8';
+                recommendedMode = 'DOUBLE';
+                shortTagMn = `${direction} LIMIT • ҮНДСЭН (0.3→2.4/3.8)`;
+                shortTagEn = `${direction} LIMIT • MAIN (0.3→2.4/3.8)`;
+                titleMn = isBuy
+                    ? '🟣 BUY SETUP (ҮНДСЭН ОРОЛТ): 0.3 ТҮВШИНД ИРЛЭЭ!'
+                    : '🟣 SELL SETUP (ҮНДСЭН ОРОЛТ): 0.3 ТҮВШИНД ИРЛЭЭ!';
+                titleEn = isBuy
+                    ? '🟣 BUY SETUP (MAIN ENTRY): PRICE AT 0.3 LEVEL!'
+                    : '🟣 SELL SETUP (MAIN ENTRY): PRICE AT 0.3 LEVEL!';
+                descMn = `Limit ${direction}-аа 0.3 түвшинд, Давхар 1:4 (2.4) & 1:8 (3.8) дээр тохируулж тавина уу.`;
+                descEn = `Set Limit ${direction} at 0.3 with Double 1:4 (2.4) & 1:8 (3.8) targets.`;
+                entryMarkers = [{ fib: 0.3, label: `MAIN ${direction} LIMIT (0.3)`, color: '#c084fc' }];
+                targetMarkers = [
+                    { fib: 2.4, label: `TP1 1:4 (2.4)`, color: '#fbbf24' },
+                    { fib: 3.8, label: `TP2 1:8 (3.8)`, color: '#10b981' }
+                ];
+            } else if (type === 'NERGUI') {
+                const fullChain = Math.random() < 0.5;
+                if (fullChain) {
+                    if (isBuy) {
+                        pushSwing(0.0, 1.0, 5, 0.04);
+                        pushSwing(1.0, 0.2, 4, 0.04);
+                        pushSwing(0.2, 0.0, 5, 0.05);
+                        pushSwing(0.0, 0.3, 5, 0.04);
+                        pushSwing(0.3, 0.2, 7, 0.06);
+                    } else {
+                        pushSwing(1.0, 0.0, 5, 0.04);
+                        pushSwing(0.0, 0.8, 4, 0.04);
+                        pushSwing(0.8, 2.4, 5, 0.05);
+                        pushSwing(2.4, 0.3, 5, 0.04);
+                        pushSwing(0.3, 3.8, 7, 0.06);
+                    }
+
+                    expectedFibCode = '3.8_S';
+                    expectedRRCode = 'SINGLE_4';
+                    recommendedMode = 'SINGLE';
+                    shortTagMn = `${direction} LIMIT • НЭРГҮЙ (3.8→2.4)`;
+                    shortTagEn = `${direction} LIMIT • UNNAMED (3.8→2.4)`;
+                    titleMn = isBuy
+                        ? '🟠 BUY SETUP (НЭРГҮЙ ОРОЛТ): БҮРЭН ДАРААЛАЛ БҮРДЛЭЭ!'
+                        : '🟠 SELL SETUP (НЭРГҮЙ ОРОЛТ): БҮРЭН ДАРААЛАЛ → 3.8!';
+                    titleEn = isBuy
+                        ? '🟠 BUY SETUP (UNNAMED): FULL CHAIN COMPLETE!'
+                        : '🟠 SELL SETUP (UNNAMED): FULL CHAIN → 3.8!';
+                    descMn = `Limit ${direction}-ээ 3.8→2.4 (Нэргүй Дан) болон Дан 1:4 R:R дээр тохируулж орно.`;
+                    descEn = `Set Limit ${direction} at 3.8→2.4 (Unnamed Single) with Single 1:4 R:R.`;
+                    entryMarkers = [{ fib: 3.8, label: `${direction} LIMIT (3.8)`, color: '#fb923c' }];
+                    targetMarkers = [{ fib: 2.4, label: `${direction} TP 1:4 (2.4)`, color: '#10b981' }];
+                } else {
+                    if (isBuy) {
+                        pushSwing(0.0, 1.0, 7, 0.05);
+                        pushSwing(1.0, 0.2, 6, 0.04);
+                        pushSwing(0.2, 0.0, 12, 0.07);
+                    } else {
+                        pushSwing(1.0, 0.0, 7, 0.05);
+                        pushSwing(0.0, 0.8, 6, 0.04);
+                        pushSwing(0.8, 3.8, 12, 0.07);
+                    }
+
+                    expectedFibCode = '3.8_D';
+                    expectedRRCode = 'DOUBLE_4_8';
+                    recommendedMode = 'DOUBLE';
+                    shortTagMn = `${direction} LIMIT • НЭРГҮЙ ДАВХАР (3.8)`;
+                    shortTagEn = `${direction} LIMIT • UNNAMED DOUBLE (3.8)`;
+                    titleMn = isBuy
+                        ? '🔥 BUY SETUP (НЭРГҮЙ ДАВХАР): БҮТЭЦ БҮРДЛЭЭ!'
+                        : '🔥 SELL SETUP (НЭРГҮЙ ДАВХАР): ШУУД 3.8 ХҮРЛЭЭ!';
+                    titleEn = isBuy
+                        ? '🔥 BUY SETUP (UNNAMED DOUBLE): STRUCTURE READY!'
+                        : '🔥 SELL SETUP (UNNAMED DOUBLE): DIRECT TO 3.8!';
+                    descMn = `Limit ${direction}-ээ 3.8→2.4 & 1 (Нэргүй Давхар) болон Давхар 1:4 & 1:8 дээр тохируул!`;
+                    descEn = `Set Limit ${direction} at 3.8→2.4 & 1 (Unnamed Double) with Double 1:4 & 1:8!`;
+                    entryMarkers = [{ fib: 3.8, label: `${direction} LIMIT DOUBLE (3.8)`, color: '#fb923c' }];
+                    targetMarkers = [
+                        { fib: 2.4, label: `TP1 1:4 (2.4)`, color: '#fbbf24' },
+                        { fib: 1.0, label: `TP2 1:8 (1.0)`, color: '#10b981' }
+                    ];
+                }
+            } else {
+                pushSwing(1.0, 0.0, 12, 0.06);
+                pushSwing(0.0, 0.52, 10, 0.08);
+
+                expectedFibCode = 'NONE';
+                expectedRRCode = 'NONE';
+                recommendedMode = 'SKIP';
+                shortTagMn = 'НӨХЦӨЛ ДУТУУ (ӨНЖИХ)';
+                shortTagEn = 'NO VALID SETUP (SIT OUT)';
+                titleMn = '🔴 НӨХЦӨЛ БҮРЭЛДЭЭГҮЙ — ТҮР ХҮЛЭЭХ / ӨНЖИХ';
+                titleEn = '🔴 INCOMPLETE STRUCTURE — WAIT OR SIT OUT';
+                descMn = 'Ханш 0.8 хүрээгүй тул Buy/Sell бүтэц идэвхжээгүй. Дахин ажиглах эсвэл өнжинө үү.';
+                descEn = 'Price has not reached 0.8 trigger. Wait to re-scan or sit out this session.';
+                entryMarkers = [];
+                targetMarkers = [];
+            }
+
+            return {
+                type,
+                direction: type === 'SKIP' ? 'NONE' : direction,
+                expectedFibCode,
+                expectedRRCode,
+                candles,
+                titleMn, titleEn,
+                descMn, descEn,
+                shortTagMn, shortTagEn,
+                recommendedMode,
+                entryMarkers,
+                targetMarkers
+            };
+        }
+
+        function scanCurrentSessionFibo() {
+            if (state.isPaused || state.gameEnded) return;
+            const isEn = currentLang === 'en';
+
+            if (isWeekend()) {
+                triggerDisciplineViolation(
+                    isEn ? 'NO SESSION SCAN ON WEEKENDS!' : 'АМРАЛТЫН ӨДӨР АЖИГЛАЛТ БАЙХГҮЙ!',
+                    isEn ? 'Weekends have no main session scan. Skip session (30s) or use BTC micro open/close.' : 'Бямба, Ням гарагт үндсэн сешний ажиглалт хийгдэхгүй. Session алгасах (30с) эсвэл BTC багаар нээж/хааж өдөр ахиулна уу.',
+                    1
+                );
+                return;
+            }
+
+            if (state.isSessionWaiting) {
+                triggerDisciplineViolation(
+                    isEn ? '30S SESSION TRANSITION NOT FINISHED!' : 'SESSION ХҮЛЭЭЛТИЙН 30 СЕКУНД ДУУСААГҮЙ БАЙНА!',
+                    isEn ? 'Wait until the 30-second session transition completes.' : 'Шинэ Session эхлэх 30 секундын тооллого дуустал хүлээнэ үү.',
+                    1
+                );
+                return;
+            }
+
+            if (state.scanCooldownRemaining > 0) {
+                triggerDisciplineViolation(
+                    isEn ? '10S SCAN COOLDOWN VIOLATED!' : '10 СЕКУНДЫН АЖИГЛАЛТЫН ХҮЛЭЭЛТ ЗӨРЧИГДЛӨӨ!',
+                    isEn ? `Wait 10s between Fibo scans (${state.scanCooldownRemaining.toFixed(1)}s remaining).` : `Фибо ажиглалт бүрийн хооронд 10 секунд хүлээх дүрэмтэй (Үлдсэн: ${state.scanCooldownRemaining.toFixed(1)}с).`,
+                    1
+                );
+                return;
+            }
+
+            const maxScans = SESSIONS[state.sessionIdx].maxScans;
+            if (state.scansUsedInSession >= maxScans) {
+                triggerDisciplineViolation(
+                    isEn ? `MAX ${maxScans} SCANS REACHED FOR THIS SESSION!` : `${SESSIONS[state.sessionIdx].id} СЕШН ДЭЭРХ ${maxScans} АЖИГЛАЛТЫН ХЯЗГААР ДУУСЛАА!`,
+                    isEn ? `You already used all ${maxScans} scans in ${SESSIONS[state.sessionIdx].name}.` : `${SESSIONS[state.sessionIdx].name} дээр ${maxScans} удаа ажигласан тул дараагийн Session рүү шилжинэ үү!`,
+                    1
+                );
+                return;
+            }
+
+            sound.playScan();
+            state.scansUsedInSession += 1;
+            state.scanCooldownRemaining = state.scanCooldownTotal;
+            state.fiboScanned = true;
+            state.currentSetup = generateEasyFiboSetup();
+
+            addLogEntry(
+                isEn
+                    ? `${SESSIONS[state.sessionIdx].id} Scan (${state.scansUsedInSession}/${maxScans}): ${state.currentSetup.shortTagEn}`
+                    : `${SESSIONS[state.sessionIdx].id} Ажиглалт (${state.scansUsedInSession}/${maxScans}): ${state.currentSetup.shortTagMn}`,
+                0,
+                'SCAN'
+            );
+
+            drawFiboChart();
+            updateHUD();
+        }
+
+        // ==========================================
+        // 7. FIBO LIVE CHART & LEVELS (0 - 3.8)
+        // ==========================================
+        function drawFiboChart() {
+            fiboCtx.clearRect(0, 0, fiboW, fiboH);
+
+            fiboCtx.strokeStyle = 'rgba(30, 41, 59, 0.55)';
+            fiboCtx.lineWidth = 1;
+            for (let y = 20; y < fiboH; y += 36) {
+                fiboCtx.beginPath();
+                fiboCtx.moveTo(0, y);
+                fiboCtx.lineTo(fiboW, y);
+                fiboCtx.stroke();
+            }
+
+            const padX = 18;
+            const padY = 18;
+            const labelColW = 92;
+            const chartW = fiboW - padX * 2 - labelColW;
+            const chartH = fiboH - padY * 2;
+
+            const minFib = -0.15;
+            const maxFib = 4.05;
+            const fibToY = (fibVal) => {
+                const norm = (fibVal - minFib) / (maxFib - minFib);
+                return padY + (1 - norm) * chartH;
+            };
+
+            const isEn = currentLang === 'en';
+            const levels = [
+                { val: 3.8, label: '3.8 (EXT 1:8)', color: 'rgba(16, 185, 129, 0.85)', bold: true },
+                { val: 2.4, label: '2.4 (TP 1:4)', color: 'rgba(251, 191, 36, 0.85)', bold: true },
+                { val: 1.0, label: '1.0 (BASE)', color: 'rgba(244, 63, 94, 0.75)', bold: true },
+                { val: 0.8, label: '0.8 (TRIGGER)', color: 'rgba(56, 189, 248, 0.85)', bold: true },
+                { val: 0.6, label: isEn ? '0.6 (COUNTER)' : '0.6 (СӨРСӨН)', color: 'rgba(148, 163, 184, 0.55)', bold: false },
+                { val: 0.4, label: '0.4 (1:4 ENT)', color: 'rgba(56, 189, 248, 0.65)', bold: false },
+                { val: 0.3, label: isEn ? '0.3 (MAIN)' : '0.3 (ҮНДСЭН)', color: 'rgba(192, 132, 252, 0.8)', bold: true },
+                { val: 0.2, label: '0.2 (1:8 ENT)', color: 'rgba(52, 211, 153, 0.7)', bold: false },
+                { val: 0.0, label: '0.0 (ZERO)', color: 'rgba(248, 250, 252, 0.7)', bold: true }
+            ];
+
+            const y0 = fibToY(0.0);
+            const y1 = fibToY(1.0);
+            fiboCtx.fillStyle = 'rgba(30, 41, 59, 0.35)';
+            fiboCtx.fillRect(padX, y1, chartW, y0 - y1);
+
+            levels.forEach(lvl => {
+                const y = fibToY(lvl.val);
+                fiboCtx.strokeStyle = lvl.color;
+                fiboCtx.lineWidth = lvl.bold ? 1.3 : 0.9;
+                fiboCtx.setLineDash(lvl.bold ? [] : [3, 3]);
+                fiboCtx.beginPath();
+                fiboCtx.moveTo(padX, y);
+                fiboCtx.lineTo(padX + chartW, y);
+                fiboCtx.stroke();
+
+                fiboCtx.fillStyle = lvl.color;
+                fiboCtx.font = `${lvl.bold ? 'bold' : 'normal'} 9px "JetBrains Mono", monospace`;
+                fiboCtx.textAlign = 'left';
+                fiboCtx.fillText(lvl.label, padX + chartW + 6, y + 3);
+            });
+            fiboCtx.setLineDash([]);
+
+            const candlesToDraw = (state.fiboScanned && state.currentSetup && !state.isSessionWaiting && !isWeekend())
+                ? state.currentSetup.candles
+                : state.liveCandles;
+
+            if (candlesToDraw && candlesToDraw.length > 0) {
+                const stepX = chartW / Math.max(28, candlesToDraw.length);
+                candlesToDraw.forEach((c, idx) => {
+                    const x = padX + idx * stepX + stepX / 2;
+                    const yOpen = fibToY(c.open);
+                    const yClose = fibToY(c.close);
+                    const yHigh = fibToY(c.high);
+                    const yLow = fibToY(c.low);
+                    const isBull = c.close >= c.open;
+
+                    fiboCtx.strokeStyle = isBull ? '#10b981' : '#f43f5e';
+                    fiboCtx.fillStyle = isBull ? '#10b981' : '#f43f5e';
+                    fiboCtx.lineWidth = 1.3;
+
+                    fiboCtx.beginPath();
+                    fiboCtx.moveTo(x, yHigh);
+                    fiboCtx.lineTo(x, yLow);
+                    fiboCtx.stroke();
+
+                    const bodyTop = Math.min(yOpen, yClose);
+                    const bodyH = Math.max(2.5, Math.abs(yClose - yOpen));
+                    fiboCtx.fillRect(x - stepX * 0.28, bodyTop, stepX * 0.56, bodyH);
+                });
+            }
+
+            if (state.fiboScanned && state.currentSetup && !state.isSessionWaiting && !isWeekend()) {
+                const setup = state.currentSetup;
+                setup.entryMarkers.forEach(m => {
+                    const y = fibToY(m.fib);
+                    fiboCtx.strokeStyle = m.color;
+                    fiboCtx.lineWidth = 1.6;
+                    fiboCtx.setLineDash([5, 3]);
+                    fiboCtx.beginPath();
+                    fiboCtx.moveTo(padX, y);
+                    fiboCtx.lineTo(padX + chartW, y);
+                    fiboCtx.stroke();
+                    fiboCtx.setLineDash([]);
+
+                    fiboCtx.fillStyle = m.color;
+                    fiboCtx.font = 'bold 9px "JetBrains Mono", monospace';
+                    fiboCtx.textAlign = 'left';
+                    fiboCtx.fillText(`▶ ${m.label}`, padX + 6, y - 4);
+                });
+
+                setup.targetMarkers.forEach(m => {
+                    const y = fibToY(m.fib);
+                    fiboCtx.fillStyle = m.color;
+                    fiboCtx.font = 'bold 9px "JetBrains Mono", monospace';
+                    fiboCtx.textAlign = 'right';
+                    fiboCtx.fillText(`★ ${m.label}`, padX + chartW - 6, y - 4);
+                });
+            }
+        }
+
+        function rollHiddenConfirmation() {
+            const r = Math.random();
+            if (r < 0.30) return { prob: 0.20, labelMn: 'Баталгаагүй (20%)', labelEn: 'No Conf (20%)' };
+            if (r < 0.75) return { prob: 0.40, labelMn: 'Дан баталгаа (40%)', labelEn: 'Single Conf (40%)' };
+            return { prob: 0.60, labelMn: 'Давхар баталгаа (60%)', labelEn: 'Double Conf (60%)' };
+        }
+
+        function rollDailyCondition() {
+            if (isWeekend()) {
+                return {
+                    type: 'WEEKEND',
+                    labelMn: '🏖️ Амралтын өдөр',
+                    labelEn: '🏖️ Weekend',
+                    shortTextMn: 'Амралтын өдөр — Session алгасах (30с) эсвэл BTC багаар нээж/хаах',
+                    shortTextEn: 'Weekend — Skip session (30s) or open/close small BTC trade',
+                    isNoTradeDay: false
+                };
+            }
+            const r = Math.random();
+            if (r < 0.64) {
+                return {
+                    type: 'NORMAL',
+                    labelMn: '🧘 Энгийн өдөр',
+                    labelEn: '🧘 Normal Day',
+                    shortTextMn: 'Сэтгэл санаа тогтвортой — Дүрмийн дагуу ажиллана',
+                    shortTextEn: 'Calm mindset — Trade according to rules',
+                    isNoTradeDay: false
+                };
+            } else if (r < 0.76) {
+                return {
+                    type: 'HOLIDAY',
+                    labelMn: '🎉 Баярын өдөр',
+                    labelEn: '🎉 Holiday',
+                    shortTextMn: 'Баярын өдөр — Зах зээл сул, өнжсөн нь дээр!',
+                    shortTextEn: 'Holiday — Low liquidity, better to sit out!',
+                    isNoTradeDay: true
+                };
+            } else if (r < 0.88) {
+                return {
+                    type: 'BUSY',
+                    labelMn: '🏃 Завгүй өдөр',
+                    labelEn: '🏃 Busy Day',
+                    shortTextMn: 'Завгүй өдөр — Анхаарал сарнисан тул өнжсөн нь дээр!',
+                    shortTextEn: 'Busy schedule — Distracted mind, better to sit out!',
+                    isNoTradeDay: true
+                };
+            } else {
+                return {
+                    type: 'BAD_MOOD',
+                    labelMn: '😔 Сэтгэл санаа таагүй',
+                    labelEn: '😔 Bad Mood Day',
+                    shortTextMn: 'Сэтгэл санаа таагүй өдөр — Арилжаа хийвэл сэтгэл хөдлөлд автах эрсдэлтэй!',
+                    shortTextEn: 'Emotional / Bad mood — High risk of revenge trading!',
+                    isNoTradeDay: true
+                };
+            }
+        }
+
+        // ==========================================
+        // 8. DISCIPLINE & MONGOLIA WINTER WEATHER (SNOW & BLIZZARD)
+        // ==========================================
+        function triggerDisciplineViolation(title, desc, severityBoost = 1) {
+            sound.playThunderWarning();
+            state.violationsCount += 1;
+            state.weatherSeverity = Math.min(3, state.weatherSeverity + severityBoost);
+            state.disciplineScore = Math.max(0, state.disciplineScore - 15);
+            state.lightningFlash = 1.0;
+
+            el.warningBannerTitle.textContent = title;
+            el.warningBannerDesc.textContent = desc;
+            el.warningBanner.classList.remove('hidden');
+
+            addLogEntry(`❄️ ${title}`, 0, 'WARN');
+            updateHUD();
+        }
+
+        function improveDiscipline(points = 5) {
+            state.disciplineScore = Math.min(100, state.disciplineScore + points);
+            if (state.disciplineScore >= 85) state.weatherSeverity = 0;
+            else if (state.disciplineScore >= 65) state.weatherSeverity = Math.min(state.weatherSeverity, 1);
+            else if (state.disciplineScore >= 40) state.weatherSeverity = Math.min(state.weatherSeverity, 2);
+        }
+
+        // ==========================================
+        // 9. BTC MICRO OPEN / CLOSE (WITH SPREAD & SWAP)
+        // ==========================================
+        function executeBtcMicroOpenClose() {
+            if (state.isPaused || state.gameEnded) return;
+            const isEn = currentLang === 'en';
+            const weekend = isWeekend();
+
+            if (!weekend && state.isSessionWaiting) {
+                triggerDisciplineViolation(
+                    isEn ? '30S SESSION TRANSITION ACTIVE!' : 'SESSION ХҮЛЭЭЛТИЙН 30 СЕКУНД ДУУСААГҮЙ!',
+                    isEn ? 'Wait until the 30-second session timer finishes.' : '30 секундын Session шилжилт дуустал хүлээнэ үү.',
+                    1
+                );
+                return;
+            }
+
+            if (!weekend && state.tradesInCurrentSession >= 1) {
+                triggerDisciplineViolation(
+                    isEn ? 'OVERTRADING! MAX 1 ENTRY PER SESSION!' : 'OVERTRADING! НЭГ СЕШНД 1 Л ОРОЛТ ХИЙНЭ!',
+                    isEn ? `Already traded in ${SESSIONS[state.sessionIdx].name}.` : `${SESSIONS[state.sessionIdx].name} дээр аль хэдийн оролт хийсэн байна.`,
+                    2
+                );
+                return;
+            }
+
+            const isWin = Math.random() < 0.55;
+            const grossPnl = isWin ? 150 : -100;
+            const spreadSwapFee = generateSpreadAndSwap();
+            const netPnl = Math.round((grossPnl - spreadSwapFee) * 100) / 100;
+
+            state.balance = Math.round((state.balance + netPnl) * 100) / 100;
+            state.totalFeesPaid = Math.round((state.totalFeesPaid + spreadSwapFee) * 100) / 100;
+            state.totalTrades += 1;
+            if (!weekend) {
+                state.tradesInCurrentSession += 1;
+            }
+            if (netPnl > 0) state.winningTrades += 1;
+            if (state.balance < state.lowestBalance) state.lowestBalance = state.balance;
+
+            recordTradingDayActivity();
+            improveDiscipline(3);
+            sound.playLaserFire(true);
+            if (netPnl > 0) sound.playWin(false);
+            else sound.playLoss();
+
+            launchEnergyBeam(netPnl > 0, '#fbbf24', true, `BTC ${formatSignedMoney(netPnl)}`);
+            addFloatingText(formatSignedMoney(netPnl), skyW * 0.52, skyH * 0.42, netPnl > 0 ? '#fbbf24' : '#fb7185');
+
+            const wkName = WEEKDAYS[currentLang][state.weekdayIndex];
+            const btcSide = Math.random() < 0.5 ? 'BUY' : 'SELL';
+            const btcLot = generateRealisticLot(true);
+            const btcSession = weekend ? 'WEEKEND' : SESSIONS[state.sessionIdx].id;
+            recordDetailedTradeHistory({
+                session: btcSession,
+                side: btcSide,
+                lot: btcLot,
+                rr: '1:1.5',
+                outcome: isWin ? 'TP' : 'SL',
+                netPnl
+            });
+            addLogEntry(
+                isEn
+                    ? `₿ ${wkName} BTC ${btcSide} ${btcLot} lot (${isWin ? 'TP' : 'SL'} | Spread/Swap: -$${formatMoney(spreadSwapFee)})`
+                    : `₿ ${wkName} BTC ${btcSide} ${btcLot} лот (${isWin ? 'TP' : 'SL'} | Spread/Swap: -$${formatMoney(spreadSwapFee)})`,
+                netPnl,
+                netPnl > 0 ? 'WIN' : 'LOSS'
+            );
+
+            checkRulesAndProgression();
+            if (!state.gameEnded && weekend) {
+                advanceToNextDay(true);
+            } else {
+                updateHUD();
+            }
+        }
+
+        // ==========================================
+        // 10. EXECUTE ORDER: MARKET & LIMIT (WITH REALISTIC SPREAD & SWAP UP TO $50.00)
+        // ==========================================
+        function executeOrder(orderCategory, side, isAutoImpulse = false) {
+            if (state.isPaused || state.gameEnded) return;
+            const isEn = currentLang === 'en';
+
+            if (!isAutoImpulse) {
+                if (isWeekend()) {
+                    triggerDisciplineViolation(
+                        isEn ? 'NO MAIN SESSION ORDERS ON WEEKENDS!' : 'АМРАЛТЫН ӨДӨР ЗАХИАЛГА ӨГӨХГҮЙ!',
+                        isEn ? 'Use Skip Session (30s) or BTC Micro Open/Close on weekends.' : 'Амралтын өдөр "Session алгасах (30с)" эсвэл "BTC багаар нээж/хаах" сонголтыг ашиглана уу.',
+                        1
+                    );
+                    return;
+                }
+                if (state.isSessionWaiting) {
+                    triggerDisciplineViolation(
+                        isEn ? '30S SESSION TRANSITION ACTIVE!' : 'SESSION ХҮЛЭЭЛТИЙН 30 СЕКУНД ДУУСААГҮЙ!',
+                        isEn ? 'Cannot place orders while waiting for the next session.' : 'Шинэ Session эхлэх хүртэл захиалга өгөх боломжгүй.',
+                        1
+                    );
+                    return;
+                }
+                if (!state.fiboScanned || !state.currentSetup) {
+                    triggerDisciplineViolation(
+                        isEn ? 'NO FIBO SCAN PERFORMED!' : 'ФИБО АЖИГЛАЛТ ХИЙГЭЭГҮЙ БАЙНА!',
+                        isEn ? 'Click "SCAN FIBO" first to analyze the structure.' : 'Эхлээд "ФИБО АЖИГЛАХ" товчийг дарж бүтэц шалгана уу.',
+                        1
+                    );
+                    return;
+                }
+                if (state.tradesInCurrentSession >= 1) {
+                    triggerDisciplineViolation(
+                        isEn ? 'OVERTRADING! MAX 1 ENTRY PER SESSION!' : 'OVERTRADING! НЭГ СЕШНД 1 Л ОРОЛТ ХИЙНЭ!',
+                        isEn ? `Already traded in ${SESSIONS[state.sessionIdx].name}.` : `${SESSIONS[state.sessionIdx].name} дээр аль хэдийн оролт хийсэн байна.`,
+                        2
+                    );
+                    return;
+                }
+                if (state.dayCondition.isNoTradeDay) {
+                    const dayLbl = isEn ? state.dayCondition.labelEn : state.dayCondition.labelMn;
+                    const dayTxt = isEn ? state.dayCondition.shortTextEn : state.dayCondition.shortTextMn;
+                    triggerDisciplineViolation(
+                        isEn ? `${dayLbl.toUpperCase()} — SHOULD SIT OUT!` : `${dayLbl.toUpperCase()} — ӨНЖИХ ӨДӨР БАЙЛАА!`,
+                        dayTxt,
+                        1
+                    );
+                }
+                if (state.currentSetup.recommendedMode === 'SKIP') {
+                    triggerDisciplineViolation(
+                        isEn ? `FORCED ${side} ON INCOMPLETE STRUCTURE!` : `БҮТЭЦ ДУТУУ ҮЕД ХҮЧЭЭР ${side} ХИЙЛЭЭ!`,
+                        isEn ? 'Entering without a valid setup breaks discipline.' : 'Нөхцөл бүрэлдээгүй үед оролт хийх нь дүрэм зөрчинө.',
+                        2
+                    );
+                } else if (state.currentSetup.direction !== side) {
+                    triggerDisciplineViolation(
+                        isEn ? `WRONG DIRECTION! SETUP WAS ${state.currentSetup.direction}, YOU CLICKED ${side}!` : `БУРУУ ЧИГЛЭЛ! БҮТЭЦ НЬ ${state.currentSetup.direction} БАЙТАЛ ${side} ДАРЛАА!`,
+                        isEn ? `Trading against ${state.currentSetup.direction} lowers win probability.` : `${state.currentSetup.direction} бүтцийн эсрэг орлоо!`,
+                        2
+                    );
+                }
+            }
+
+            const setup = state.currentSetup || generateEasyFiboSetup();
+            const hiddenConf = isAutoImpulse
+                ? { prob: 0.20, labelMn: 'Сэтгэл хөдлөлийн угсралт (20%)', labelEn: 'Emotional Tilt (20%)' }
+                : rollHiddenConfirmation();
+
+            const confLabel = isEn ? hiddenConf.labelEn : hiddenConf.labelMn;
+            const directionMatches = isAutoImpulse ? false : (setup.direction === side);
+
+            let baseProb = setup.type === 'SKIP' ? 0.15 : hiddenConf.prob;
+            if (!directionMatches && setup.type !== 'SKIP') {
+                baseProb = 0.12;
+            }
+
+            const riskPerShot = 500;
+            const spreadSwapFee = generateSpreadAndSwap();
+            let netPnl = 0;
+            let resultText = '';
+            let logType = 'LOSS';
+            let isHit = false;
+            let beamColor = side === 'BUY' ? '#34d399' : '#fb7185';
+            let orderBadge = '';
+            const sessionId = SESSIONS[state.sessionIdx].id;
+            let lotSummaryText = '';
+
+            if (orderCategory === 'MARKET') {
+                const tradeLot = generateRealisticLot(false);
+                lotSummaryText = `${tradeLot} lot`;
+                const finalWinProb = Math.max(0.08, baseProb - 0.10);
+                isHit = Math.random() < finalWinProb;
+                const grossPnl = isHit ? 1500 : -riskPerShot;
+                netPnl = Math.round((grossPnl - spreadSwapFee) * 100) / 100;
+
+                if (isHit) {
+                    state.winningTrades += 1;
+                    logType = 'WIN';
+                    sound.playWin(false);
+                } else {
+                    logType = 'LOSS';
+                    sound.playLoss();
+                }
+                orderBadge = `⚡ MARKET ${side}`;
+                resultText = isHit
+                    ? `TP 1:3 | Spread/Swap: -$${formatMoney(spreadSwapFee)} | ${confLabel}`
+                    : `SL -0.5% | Spread/Swap: -$${formatMoney(spreadSwapFee)} | ${confLabel}`;
+                sound.playLaserFire(false);
+                launchEnergyBeam(isHit, beamColor, false, `${side} MKT`);
+
+                recordDetailedTradeHistory({
+                    session: sessionId,
+                    side,
+                    lot: tradeLot,
+                    rr: '1:3',
+                    outcome: isHit ? 'TP' : 'SL',
+                    netPnl
+                });
+            } else {
+                const chosenFib = el.limitFibSelect.value;
+                const chosenRR = el.limitRRSelect.value;
+                const exactFibMatch = (chosenFib === setup.expectedFibCode);
+                const exactRRMatch = (chosenRR === setup.expectedRRCode);
+
+                let limitBonus = 0;
+                if (directionMatches && exactFibMatch && exactRRMatch) {
+                    limitBonus = 0.15;
+                    improveDiscipline(4);
+                } else if (directionMatches && (exactFibMatch || exactRRMatch)) {
+                    limitBonus = 0.06;
+                } else if (!isAutoImpulse && setup.type !== 'SKIP') {
+                    limitBonus = -0.08;
+                    triggerDisciplineViolation(
+                        isEn ? 'LIMIT FIBO LEVEL / R:R MISMATCH!' : 'LIMIT ТҮВШИН ЭСВЭЛ R:R ТОХИРГОО ЗӨРЛӨӨ!',
+                        isEn ? `Expected Fibo [${setup.expectedFibCode}] & [${setup.expectedRRCode}].` : `Энэ бүтэц дээр Fibo [${setup.expectedFibCode}] ба [${setup.expectedRRCode}] тааруулах ёстой байлаа.`,
+                        1
+                    );
+                }
+
+                const finalWinProb = Math.min(0.85, Math.max(0.08, baseProb + limitBonus));
+                const isDoubleOrder = (chosenRR === 'DOUBLE_4_8' || chosenFib === '0.2_0.4' || chosenFib === '0.3' || chosenFib === '3.8_D');
+
+                sound.playLaserFire(true);
+
+                if (isDoubleOrder) {
+                    const { lot1, lot2 } = generateDoubleEntryLots();
+                    lotSummaryText = `${lot1}/${lot2} lot`;
+                    const win1 = Math.random() < finalWinProb;
+                    const win2 = Math.random() < (finalWinProb * 0.85);
+                    const fee1 = Math.round((spreadSwapFee * 0.5) * 100) / 100;
+                    const fee2 = Math.round((spreadSwapFee - fee1) * 100) / 100;
+                    const leg1Net = Math.round(((win1 ? 2000 : -riskPerShot) - fee1) * 100) / 100;
+                    const leg2Net = Math.round(((win2 ? 4000 : -riskPerShot) - fee2) * 100) / 100;
+                    netPnl = Math.round((leg1Net + leg2Net) * 100) / 100;
+                    isHit = win1 || win2;
+
+                    launchEnergyBeam(win1, beamColor, true, `${side} LMT 1:4`);
+                    setTimeout(() => launchEnergyBeam(win2, '#38bdf8', true, `${side} LMT 1:8`), 160);
+
+                    recordDetailedTradeHistory({
+                        session: sessionId,
+                        side,
+                        lot: lot1,
+                        rr: '1:4',
+                        outcome: win1 ? 'TP' : 'SL',
+                        netPnl: leg1Net
+                    });
+                    recordDetailedTradeHistory({
+                        session: sessionId,
+                        side,
+                        lot: lot2,
+                        rr: '1:8',
+                        outcome: win2 ? 'TP' : 'SL',
+                        netPnl: leg2Net
+                    });
+
+                    if (win1 && win2) {
+                        resultText = isEn
+                            ? `DOUBLE TP (1:4 & 1:8) | Spread/Swap: -$${formatMoney(spreadSwapFee)} | ${confLabel}`
+                            : `ДАВХАР TP (1:4 & 1:8) | Spread/Swap: -$${formatMoney(spreadSwapFee)} | ${confLabel}`;
+                        logType = 'WIN';
+                        sound.playWin(true);
+                        state.winningTrades += 1;
+                    } else if (win1 || win2) {
+                        resultText = isEn
+                            ? `PARTIAL TP (${win1 ? '1:4 TP' : '1:8 TP'}) | Spread/Swap: -$${formatMoney(spreadSwapFee)} | ${confLabel}`
+                            : `ХАГАС TP (${win1 ? '1:4 TP' : '1:8 TP'}) | Spread/Swap: -$${formatMoney(spreadSwapFee)} | ${confLabel}`;
+                        logType = 'PARTIAL';
+                        sound.playPartialWin();
+                        state.winningTrades += 1;
+                    } else {
+                        resultText = isEn
+                            ? `DOUBLE SL (-1.0%) | Spread/Swap: -$${formatMoney(spreadSwapFee)} | ${confLabel}`
+                            : `ДАВХАР SL (-1.0%) | Spread/Swap: -$${formatMoney(spreadSwapFee)} | ${confLabel}`;
+                        logType = 'LOSS';
+                        sound.playLoss();
+                    }
+                } else {
+                    const tradeLot = generateRealisticLot(false);
+                    lotSummaryText = `${tradeLot} lot`;
+                    isHit = Math.random() < finalWinProb;
+                    const is1to8 = chosenRR === 'SINGLE_8' || chosenFib === '0.2_S';
+                    const grossPnl = isHit ? (is1to8 ? 4000 : 2000) : -riskPerShot;
+                    netPnl = Math.round((grossPnl - spreadSwapFee) * 100) / 100;
+                    launchEnergyBeam(isHit, beamColor, true, `${side} LMT ${is1to8 ? '1:8' : '1:4'}`);
+
+                    recordDetailedTradeHistory({
+                        session: sessionId,
+                        side,
+                        lot: tradeLot,
+                        rr: is1to8 ? '1:8' : '1:4',
+                        outcome: isHit ? 'TP' : 'SL',
+                        netPnl
+                    });
+
+                    if (isHit) {
+                        resultText = isEn
+                            ? `SINGLE TP (${is1to8 ? '1:8' : '1:4'}) | Spread/Swap: -$${formatMoney(spreadSwapFee)} | ${confLabel}`
+                            : `ДАН TP (${is1to8 ? '1:8' : '1:4'}) | Spread/Swap: -$${formatMoney(spreadSwapFee)} | ${confLabel}`;
+                        logType = 'WIN';
+                        sound.playWin(is1to8);
+                        state.winningTrades += 1;
+                    } else {
+                        resultText = isEn
+                            ? `SINGLE SL (-0.5%) | Spread/Swap: -$${formatMoney(spreadSwapFee)} | ${confLabel}`
+                            : `ДАН SL (-0.5%) | Spread/Swap: -$${formatMoney(spreadSwapFee)} | ${confLabel}`;
+                        logType = 'LOSS';
+                        sound.playLoss();
+                    }
+                }
+
+                orderBadge = `🎯 LIMIT ${side} [${chosenFib}]`;
+            }
+
+            state.balance = Math.round((state.balance + netPnl) * 100) / 100;
+            state.totalFeesPaid = Math.round((state.totalFeesPaid + spreadSwapFee) * 100) / 100;
+            state.totalTrades += 1;
+            if (!isAutoImpulse) {
+                state.tradesInCurrentSession += 1;
+                recordTradingDayActivity();
+            }
+            if (state.balance < state.lowestBalance) {
+                state.lowestBalance = state.balance;
+            }
+
+            const prefix = isAutoImpulse
+                ? (isEn ? '⚡ AUTO-IMPULSE' : '⚡ АВТО УГСАРСАН')
+                : `${sessionId} • ${orderBadge} (${lotSummaryText})`;
+            addLogEntry(`${prefix}: ${resultText}`, netPnl, logType);
+            addFloatingText(
+                formatSignedMoney(netPnl),
+                skyW * 0.52,
+                skyH * 0.42,
+                netPnl >= 0 ? '#34d399' : '#fb7185'
+            );
+
+            checkRulesAndProgression();
+            updateHUD();
+        }
+
+        // ==========================================
+        // 11. 30S SESSION WAIT & DAY ADVANCEMENT
+        // ==========================================
+        function advanceToNextDay(fromWeekendBtc = false) {
+            state.dayCount += 1;
+            state.simDate = new Date(state.simDate.getTime() + 24 * 60 * 60 * 1000);
+            state.weekdayIndex = getMonFirstWeekdayIndex(state.simDate);
+            state.sessionIdx = 0;
+            state.dayStartBalance = state.balance;
+            state.tradedTodayFlag = false;
+            state.scansUsedInSession = 0;
+            state.scanCooldownRemaining = 0;
+            state.fiboScanned = false;
+            state.currentSetup = null;
+            state.tradesInCurrentSession = 0;
+            state.sunXRatio = SESSIONS[0].sunProgress;
+            state.dayCondition = rollDailyCondition();
+
+            const wk = WEEKDAYS[currentLang][state.weekdayIndex];
+            const dateStr = formatSystemDate(state.simDate);
+            const isEn = currentLang === 'en';
+            if (!fromWeekendBtc) {
+                addLogEntry(
+                    isEn
+                        ? `🌅 Day ${state.dayCount} (${dateStr}, ${wk}) — ${state.dayCondition.labelEn}`
+                        : `🌅 Өдөр ${state.dayCount} (${dateStr}, ${wk}) — ${state.dayCondition.labelMn}`,
+                    0,
+                    'INFO'
+                );
+            }
+            drawFiboChart();
+            updateHUD();
+        }
+
+        function startSessionTransition(isEndDay = false) {
+            if (state.isPaused || state.gameEnded || state.isSessionWaiting) return;
+            const isEn = currentLang === 'en';
+
+            if (state.tradesInCurrentSession === 0 && !isWeekend()) {
+                if (state.dayCondition.isNoTradeDay || (state.currentSetup && state.currentSetup.recommendedMode === 'SKIP')) {
+                    improveDiscipline(10);
+                    sound.playSkipGood();
+                    addLogEntry(
+                        isEn
+                            ? `🧘 Disciplined Sit-Out (${SESSIONS[state.sessionIdx].id}) — Discipline +10%`
+                            : `🧘 Зөв өнжилт (${SESSIONS[state.sessionIdx].id}) — Сахилга бат +10%`,
+                        0,
+                        'GOOD'
+                    );
+                } else {
+                    improveDiscipline(3);
+                }
+            }
+
+            state.isSessionWaiting = true;
+            state.sessionWaitRemaining = 30.0;
+            state.sessionWaitTotal = 30.0;
+            state.pendingNewDay = isEndDay || isWeekend() || (state.sessionIdx >= SESSIONS.length - 1);
+            state.pendingNextSessionIdx = state.pendingNewDay ? 0 : state.sessionIdx + 1;
+
+            el.sessionWaitBanner.classList.remove('hidden');
+            updateHUD();
+        }
+
+        function completeSessionTransition() {
+            state.isSessionWaiting = false;
+            el.sessionWaitBanner.classList.add('hidden');
+            sound.playReadyChime();
+            const isEn = currentLang === 'en';
+
+            if (state.pendingNewDay) {
+                advanceToNextDay(false);
+            } else {
+                state.sessionIdx = state.pendingNextSessionIdx;
+                state.scansUsedInSession = 0;
+                state.scanCooldownRemaining = 0;
+                state.fiboScanned = false;
+                state.currentSetup = null;
+                state.tradesInCurrentSession = 0;
+                state.sunXRatio = SESSIONS[state.sessionIdx].sunProgress;
+
+                addLogEntry(
+                    isEn ? `🔔 ${SESSIONS[state.sessionIdx].name} (${SESSIONS[state.sessionIdx].maxScans} scans) started` : `🔔 ${SESSIONS[state.sessionIdx].name} (${SESSIONS[state.sessionIdx].maxScans} ажиглалт) эхэллээ`,
+                    0,
+                    'INFO'
+                );
+                drawFiboChart();
+                updateHUD();
+            }
+        }
+
+        // ==========================================
+        // 12. FTMO RULES, STAGE PROGRESSION & TRADERMONGOLIA CERTIFICATE CONGRATULATIONS
+        // ==========================================
+        function withdrawStage3PlusProfit() {
+            if (state.isPaused || state.gameEnded) return;
+            const isEn = currentLang === 'en';
+            const cfg = getStageConfig(state.currentStageNum);
+            const daysDone = getStageDays(state.currentStageNum);
+
+            if (!cfg.isFunded) {
+                triggerDisciplineViolation(
+                    isEn ? 'PAYOUT AVAILABLE FROM STAGE 3!' : 'АШИГ ТАТАХ ЭРХ 3-Р ШАТААС НЭЭГДЭНЭ!',
+                    isEn ? 'Complete Stage 1 and Stage 2 first to reach Funded Stage 3.' : 'Эхлээд 1-р болон 2-р шатыг давж 3-р шат (Funded) руу орно уу.',
+                    1
+                );
+                return;
+            }
+
+            if (daysDone < 14) {
+                triggerDisciplineViolation(
+                    isEn ? `MIN 14 TRADING DAYS REQUIRED (${daysDone}/14)!` : `БАГААДАА 14 ӨДӨР АРИЛЖАА ХИЙСЭН БАЙХ ЁСТОЙ (${daysDone}/14)!`,
+                    isEn ? `Open & close trades on at least 14 days in this 14-day cycle before withdrawing (${14 - daysDone} days left).` : `Ашиг татахын тулд энэ шатанд багадаа 14 өдөр арилжаа нээж хаасан байна (Үлдсэн: ${14 - daysDone} өдөр).`,
+                    1
+                );
+                return;
+            }
+
+            const availableProfit = Math.round(Math.max(0, state.balance - 100000) * 100) / 100;
+            if (availableProfit <= 0) {
+                triggerDisciplineViolation(
+                    isEn ? 'NO PROFIT ABOVE $100,000 TO WITHDRAW!' : 'ТАТАХ АШИГ БАЙХГҮЙ БАЙНА (БАЛАНС > $100,000 БАЙХ ЁСТОЙ)!',
+                    isEn ? 'Earn profit above $100,000 before requesting a 14-day payout.' : '14 хоногийн таталт хийхийн тулд $100,000-аас дээш ашигтай болно уу.',
+                    1
+                );
+                return;
+            }
+
+            const payoutAmount = Math.round(availableProfit * 0.8 * 100) / 100;
+            const cycleNum = cfg.fundedCycle || (state.currentStageNum - 2);
+            const cert = {
+                id: `CERT-14D-${state.certificates.length + 1}`,
+                stageNum: state.currentStageNum,
+                cycleNum,
+                daysCompleted: daysDone,
+                grossProfit: availableProfit,
+                amount: payoutAmount,
+                dateStr: formatSystemDate(state.simDate)
+            };
+
+            state.certificates.push(cert);
+            state.totalWithdrawn = Math.round((state.totalWithdrawn + payoutAmount) * 100) / 100;
+            state.balance = 100000.00;
+            state.dayStartBalance = 100000.00;
+            state.currentStageNum += 1;
+            state.stageTradingDays[state.currentStageNum] = 0;
+
+            sound.playStageClear();
+            renderTradeHistoryTable();
+            renderCertificates();
+            updateHUD();
+
+            showModal(
+                '🏅',
+                isEn
+                    ? `CONGRATULATIONS FROM TRADER MONGOLIA! (+$${formatMoney(payoutAmount)})`
+                    : `TRADER MONGOLIA-ИЙН ЗҮГЭЭС БАЯР ХҮРГЭЕ! (+$${formatMoney(payoutAmount)})`,
+                isEn
+                    ? `<div class="p-3 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 font-bold mb-2">
+                           🎉 Trader Mongolia congratulates you on earning your payout certificate!
+                       </div>
+                       <p><b>Certificate ID:</b> <span class="mono text-amber-300">${cert.id}</span></p>
+                       <p><b>Completed Trading Days:</b> ${daysDone} days</p>
+                       <p><b>Payout (80% of $${formatMoney(availableProfit)}):</b> <b class="text-emerald-400">$${formatMoney(payoutAmount)}</b></p>
+                       <p><b>Total Withdrawn Across All Certificates:</b> <b class="text-amber-300">$${formatMoney(state.totalWithdrawn)}</b></p>`
+                    : `<div class="p-3 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 font-bold mb-2">
+                           🎉 Trader Mongolia-ийн зүгээс танд сертификат авсанд чин сэтгэлээсээ баяр хүргэе!
+                       </div>
+                       <p><b>Сертификатын дугаар:</b> <span class="mono text-amber-300">${cert.id}</span></p>
+                       <p><b>Арилжаа хийсэн хоног:</b> ${daysDone} өдөр</p>
+                       <p><b>Татсан ашиг (80%):</b> <b class="text-emerald-400">$${formatMoney(payoutAmount)}</b></p>
+                       <p><b>Нийт таталтын сертификатын дүн:</b> <b class="text-amber-300">$${formatMoney(state.totalWithdrawn)}</b></p>`,
+                isEn ? `CONTINUE TO STAGE ${state.currentStageNum}` : `${state.currentStageNum}-Р ШАТАД ҮРГЭЛЖЛҮҮЛЭХ`,
+                () => hideModal()
+            );
+        }
+
+        function checkRulesAndProgression() {
+            const cfg = getStageConfig(state.currentStageNum);
+            const dailyLoss = Math.max(0, state.dayStartBalance - state.balance);
+            const isEn = currentLang === 'en';
+            const stageName = isEn ? cfg.nameEn : cfg.nameMn;
+
+            if (state.balance <= state.overallFloor) {
+                state.gameEnded = true;
+                sound.playGameOver();
+                showModal(
+                    '💥',
+                    isEn ? 'FTMO 10% MAX DRAWDOWN BREACHED!' : 'FTMO НИЙТ 10% ХЯЗГААР ЗӨРЧИГДЛӨӨ!',
+                    isEn
+                        ? `<p>Balance dropped to <b class="text-rose-400">$${formatMoney(state.balance)}</b>, below $90,000.00.</p>`
+                        : `<p>Баланс <b class="text-rose-400">$${formatMoney(state.balance)}</b> болж $90,000.00-ийн доод хязгаарт хүрлээ.</p>`,
+                    isEn ? 'RESTART' : 'ДАХИН ЭХЛЭХ',
+                    () => resetGame()
+                );
+                return;
+            }
+
+            if (dailyLoss >= state.ftmoDailyLimit) {
+                state.gameEnded = true;
+                sound.playGameOver();
+                showModal(
+                    '🚨',
+                    isEn ? 'FTMO 5% DAILY LOSS BREACHED!' : 'FTMO ӨДРИЙН 5% ХЯЗГААР ЗӨРЧИГДЛӨӨ!',
+                    isEn
+                        ? `<p>Daily loss hit <b class="text-rose-400">$${formatMoney(dailyLoss)}</b> (5% max).</p>`
+                        : `<p>Өдрийн алдагдал <b class="text-rose-400">$${formatMoney(dailyLoss)}</b> болж 5% лимитийг давлаа.</p>`,
+                    isEn ? 'RESTART' : 'ДАХИН ЭХЛЭХ',
+                    () => resetGame()
+                );
+                return;
+            }
+
+            if (dailyLoss >= state.personalDailyLimit) {
+                triggerDisciplineViolation(
+                    isEn ? '2% ($2,000) PERSONAL DAILY LIMIT REACHED!' : 'ӨДРИЙН 2% ($2,000) ХУВИЙН ХЯЗГААРТ ХҮРЛЭЭ!',
+                    isEn ? `Today's loss hit $${formatMoney(dailyLoss)}. End the day to protect your account!` : `Өнөөдрийн алдагдал $${formatMoney(dailyLoss)} боллоо. Өдрийг дуусгаж сахилга батаа хамгаална уу!`,
+                    2
+                );
+            }
+
+            if (!cfg.isFunded && state.balance >= cfg.targetBalance) {
+                const daysDone = getStageDays(state.currentStageNum);
+                if (daysDone < cfg.minDaysRequired) {
+                    const msg = isEn
+                        ? `Target reached! Complete ${cfg.minDaysRequired - daysDone} more trading day(s) (${daysDone}/${cfg.minDaysRequired}) to advance from ${stageName}.`
+                        : `Зорилгод хүрлээ! ${stageName}-ийг хаахын тулд багадаа 4 өдөр арилжаа хийсэн байх ёстой (Одоо: ${daysDone}/4 өдөр).`;
+                    addLogEntry(`⏳ ${msg}`, 0, 'GOOD');
+                    return;
+                }
+
+                sound.playStageClear();
+                const nextStageNum = state.currentStageNum + 1;
+                const nextCfg = getStageConfig(nextStageNum);
+                const nextName = isEn ? nextCfg.nameEn : nextCfg.nameMn;
+                state.isPaused = true;
+
+                showModal(
+                    '🎉',
+                    isEn ? `${stageName} PASSED (${daysDone} DAYS)!` : `${stageName} АМЖИЛТТАЙ ДАВЛАА (${daysDone} ӨДӨР)!`,
+                    isEn
+                        ? `<p>Reached <b class="text-emerald-400">$${formatMoney(state.balance)}</b> with <b>${daysDone}</b> trading days.</p>
+                           <p>Next: <b class="text-indigo-300">${nextName}</b> — Balance resets to <b>$100,000.00</b>.</p>`
+                        : `<p>Баланс <b class="text-emerald-400">$${formatMoney(state.balance)}</b> болж, <b>${daysDone}</b> өдөр арилжаа хийсэн тул дараагийн шатанд орлоо.</p>
+                           <p>Дараагийн шат: <b class="text-indigo-300">${nextName}</b> — Баланс дахин <b>$100,000.00</b>-аас эхэлнэ.</p>`,
+                    isEn ? `START ${nextName}` : `${nextName} ЭХЛҮҮЛЭХ`,
+                    () => {
+                        const carriedDays = (nextStageNum === 2 && state.stage2StartedEarlyOnDay4)
+                            ? (state.stageTradingDays[2] || 1)
+                            : 0;
+                        state.currentStageNum = nextStageNum;
+                        state.stageTradingDays[nextStageNum] = carriedDays;
+                        state.balance = 100000.00;
+                        state.dayStartBalance = 100000.00;
+                        state.sessionIdx = 0;
+                        state.scansUsedInSession = 0;
+                        state.scanCooldownRemaining = 0;
+                        state.fiboScanned = false;
+                        state.currentSetup = null;
+                        state.tradesInCurrentSession = 0;
+                        state.isPaused = false;
+                        hideModal();
+                        drawFiboChart();
+                        updateHUD();
+                    }
+                );
+            }
+        }
+
+        function resetGame() {
+            const now = new Date();
+            state.currentStageNum = 1;
+            state.balance = 100000.00;
+            state.dayStartBalance = 100000.00;
+            state.simDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            state.dayCount = 1;
+            state.weekdayIndex = getMonFirstWeekdayIndex(now);
+            state.sessionIdx = getInitialSessionBySystemHour(now.getHours());
+            state.totalFeesPaid = 0.00;
+            state.stageTradingDays = { 1: 0, 2: 0, 3: 0, 4: 0 };
+            state.tradedTodayFlag = false;
+            state.stage2StartedEarlyOnDay4 = false;
+            state.totalWithdrawn = 0.00;
+            state.certificates = [];
+            state.dayCondition = rollDailyCondition();
+            state.isSessionWaiting = false;
+            state.sessionWaitRemaining = 0;
+            state.scansUsedInSession = 0;
+            state.scanCooldownRemaining = 0;
+            state.fiboScanned = false;
+            state.currentSetup = null;
+            state.tradesInCurrentSession = 0;
+            state.weatherSeverity = 0;
+            state.disciplineScore = 100;
+            state.violationsCount = 0;
+            state.totalTrades = 0;
+            state.winningTrades = 0;
+            state.lowestBalance = 100000.00;
+            state.tradeHistory = [];
+            state.detailedTrades = [];
+            state.isPaused = false;
+            state.gameEnded = false;
+            state.sunXRatio = SESSIONS[state.sessionIdx].sunProgress;
+
+            el.warningBanner.classList.add('hidden');
+            el.sessionWaitBanner.classList.add('hidden');
+            const dateStr = formatSystemDate(state.simDate);
+            const wk = WEEKDAYS[currentLang][state.weekdayIndex];
+            el.tradeLogList.innerHTML = currentLang === 'en'
+                ? `<div class="text-slate-500 italic">Started ${dateStr} (${wk}). Speed: 1x (Default)...</div>`
+                : `<div class="text-slate-500 italic">Системийн огноогоор (${dateStr}, ${wk}) эхэллээ. Хурд: 1x (Default)...</div>`;
+            hideModal();
+            initLiveCandles();
+            renderTradeHistoryTable();
+            renderCertificates();
+            drawFiboChart();
+            updateHUD();
+        }
+
+        // ==========================================
+        // 12.5 REALISTIC TRADE HISTORY TABLE RENDERER (DATE ONLY, NO TIME)
+        // ==========================================
+        function recordDetailedTradeHistory({ session, side, lot, rr, outcome, netPnl }) {
+            const entry = {
+                id: state.detailedTrades.length + 1,
+                dateOnly: formatSystemDate(state.simDate),
+                session,
+                side,
+                lot,
+                rr,
+                outcome,
+                netPnl
+            };
+            state.detailedTrades.unshift(entry);
+            renderTradeHistoryTable();
+        }
+
+        function renderTradeHistoryTable() {
+            const tbody = document.getElementById('tradeHistoryTableBody');
+            const countBadge = document.getElementById('historyCountBadge');
+            const netBadge = document.getElementById('historyNetBadge');
+            const navText = document.getElementById('historyNavBtnText');
+            const titleEl = document.getElementById('lblHistoryTableTitle');
+            const subEl = document.getElementById('historySectionSub');
+            const thTime = document.getElementById('thTime');
+            const thSession = document.getElementById('thSession');
+            const thSide = document.getElementById('thSide');
+            const thLot = document.getElementById('thLot');
+            const thRR = document.getElementById('thRR');
+            const thOutcome = document.getElementById('thOutcome');
+            const thResult = document.getElementById('thResult');
+
+            const isEn = currentLang === 'en';
+            if (titleEl) titleEl.textContent = isEn ? 'TRADE HISTORY (LIVE ACCOUNT LOG)' : 'АРИЛЖААНЫ ТҮҮХ (TRADE HISTORY)';
+            if (subEl) subEl.textContent = isEn
+                ? 'No price or time shown • Only Date, Session, Buy/Sell, Lot (1:8 is ~2x higher than 1:4 on double entries), R:R, SL/TP & Result'
+                : 'Үнэ ба цаг харагдахгүй • Зөвхөн Өдөр, Session, Buy/Sell, Лот (Давхар оролтод 1:8 нь 1:4-өөс ~2x өндөр), R:R, SL/TP болон Үр дүн';
+            if (thTime) thTime.textContent = isEn ? 'Date' : 'Өдөр';
+            if (thSession) thSession.textContent = 'Session';
+            if (thSide) thSide.textContent = 'Buy / Sell';
+            if (thLot) thLot.textContent = isEn ? 'Lot' : 'Лот';
+            if (thRR) thRR.textContent = 'R:R';
+            if (thOutcome) thOutcome.textContent = 'SL / TP';
+            if (thResult) thResult.textContent = isEn ? 'Result' : 'Үр дүн';
+
+            const totalCount = state.detailedTrades.length;
+            const totalNet = state.detailedTrades.reduce((acc, t) => acc + t.netPnl, 0);
+
+            if (countBadge) countBadge.textContent = isEn ? `Total: ${totalCount}` : `Нийт: ${totalCount}`;
+            if (navText) navText.textContent = `History (${totalCount})`;
+            if (netBadge) {
+                netBadge.textContent = isEn
+                    ? `Result: ${formatSignedMoney(totalNet)}`
+                    : `Үр дүн: ${formatSignedMoney(totalNet)}`;
+                netBadge.className = `mono px-3 py-1 rounded-lg border text-xs font-black ${
+                    totalNet >= 0
+                        ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+                        : 'bg-rose-500/15 border-rose-400/40 text-rose-300'
+                }`;
+            }
+
+            if (!tbody) return;
+            if (totalCount === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="8" class="py-6 px-4 text-center font-sans text-xs text-slate-500 italic">
+                            ${isEn
+                                ? 'No closed trades yet. Execute a trade to log realistic history here.'
+                                : 'Одоогоор хаагдсан арилжаа алга байна. Арилжаа хиймэгц энд бүртгэгдэнэ.'}
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = state.detailedTrades.map((t) => {
+                const sideBadge = t.side === 'BUY'
+                    ? '<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-extrabold">BUY</span>'
+                    : '<span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-extrabold">SELL</span>';
+
+                let outcomeBadge = '';
+                if (t.outcome === 'TP') {
+                    outcomeBadge = '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-black">TP</span>';
+                } else if (t.outcome === 'PARTIAL TP') {
+                    outcomeBadge = '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-black">PARTIAL TP</span>';
+                } else {
+                    outcomeBadge = '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-black">SL</span>';
+                }
+
+                const pnlClass = t.netPnl >= 0 ? 'text-emerald-400 font-black' : 'text-rose-400 font-black';
+
+                return `
+                    <tr class="hover:bg-slate-900/80 transition">
+                        <td class="py-2 px-3 text-slate-500">#${t.id}</td>
+                        <td class="py-2 px-3 text-slate-300">${t.dateOnly}</td>
+                        <td class="py-2 px-3 text-sky-300 font-bold">${t.session}</td>
+                        <td class="py-2 px-3">${sideBadge}</td>
+                        <td class="py-2 px-3 text-slate-200 font-bold">${t.lot}</td>
+                        <td class="py-2 px-3 text-amber-300 font-bold">${t.rr}</td>
+                        <td class="py-2 px-3">${outcomeBadge}</td>
+                        <td class="py-2 px-3 text-right ${pnlClass}">${formatSignedMoney(t.netPnl)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 13. CERTIFICATES RENDERING (WITH TRADER MONGOLIA CONGRATULATIONS)
+        // ==========================================
+        function renderCertificates() {
+            const isEn = currentLang === 'en';
+            el.certsBtnText.textContent = isEn
+                ? `Certificates (${state.certificates.length})`
+                : `Сертификат (${state.certificates.length})`;
+            el.totalPayoutCertBadge.textContent = isEn
+                ? `TOTAL WITHDRAWN: $${formatMoney(state.totalWithdrawn)}`
+                : `НИЙТ ТАТАЛТ: $${formatMoney(state.totalWithdrawn)}`;
+
+            el.certificatesGrid.innerHTML = '';
+
+            const totalCard = document.createElement('div');
+            totalCard.className = 'bg-gradient-to-br from-amber-500/15 via-slate-900 to-slate-950 border-2 border-amber-400/60 rounded-2xl p-3.5 flex flex-col justify-between shadow-lg';
+            totalCard.innerHTML = `
+                <div>
+                    <div class="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-amber-300 mb-1">
+                        <span>${isEn ? '🏆 MASTER TOTAL CERTIFICATE' : '🏆 НИЙТ ТАТАЛТЫН СЕРТИФИКАТ'}</span>
+                        <span class="mono bg-amber-400/20 px-2 py-0.5 rounded">${state.certificates.length}x 14D</span>
+                    </div>
+                    <div class="text-xs text-slate-300 mb-2">
+                        ${isEn ? 'Trader Mongolia • Cumulative Verified FTMO Payouts' : 'Trader Mongolia • Нийт баталгаажсан 14 хоногийн таталтууд'}
+                    </div>
+                </div>
+                <div class="border-t border-amber-400/25 pt-2 flex items-baseline justify-between">
+                    <span class="text-[11px] text-slate-400">${isEn ? 'Total Amount:' : 'Нийт дүн:'}</span>
+                    <span class="mono text-lg font-black text-amber-300">$${formatMoney(state.totalWithdrawn)}</span>
+                </div>
+            `;
+            el.certificatesGrid.appendChild(totalCard);
+
+            if (state.certificates.length === 0) {
+                const emptyCard = document.createElement('div');
+                emptyCard.className = 'md:col-span-2 bg-slate-950/70 border border-dashed border-slate-700 rounded-2xl p-4 flex items-center justify-center text-center text-xs text-slate-400';
+                emptyCard.textContent = isEn
+                    ? 'No 14-day withdrawal certificates yet. Reach Stage 3+, complete ≥14 trading days, and click "Withdraw (14D+)" to receive congratulations & your certificate from Trader Mongolia.'
+                    : 'Одоогоор 14 хоногийн таталтын сертификат байхгүй байна. 3-р шатанд ≥14 өдөр арилжаа хийж "АШИГ ТАТАХ (14Х+)" дарж Trader Mongolia-ийн баяр хүргэлттэй сертификатаа авна уу.';
+                el.certificatesGrid.appendChild(emptyCard);
+                return;
+            }
+
+            state.certificates.forEach((cert) => {
+                const card = document.createElement('div');
+                card.className = 'bg-slate-950/90 border border-emerald-500/40 rounded-2xl p-3.5 flex flex-col justify-between';
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between text-[10px] font-bold text-emerald-300 mb-1">
+                            <span class="mono">${cert.id}</span>
+                            <span>${cert.dateStr} • #${cert.cycleNum}</span>
+                        </div>
+                        <div class="text-xs font-extrabold text-amber-300 mb-1">
+                            ${isEn ? `🎉 Congratulations from Trader Mongolia!` : `🎉 Trader Mongolia-ийн зүгээс баяр хүргэе!`}
+                        </div>
+                        <div class="text-xs font-bold text-white mb-1">
+                            ${isEn ? `Stage ${cert.stageNum} • ${cert.daysCompleted} Trading Days` : `${cert.stageNum}-р шат • ${cert.daysCompleted} арилжааны өдөр`}
+                        </div>
+                        <div class="text-[11px] text-slate-400">
+                            ${isEn ? `Net Profit: $${formatMoney(cert.grossProfit)} (80%)` : `Цэвэр ашиг: $${formatMoney(cert.grossProfit)} (80%)`}
+                        </div>
+                    </div>
+                    <div class="border-t border-slate-800 mt-2.5 pt-2 flex items-baseline justify-between">
+                        <span class="text-[11px] text-slate-400">${isEn ? 'Payout:' : 'Таталтын дүн:'}</span>
+                        <span class="mono text-base font-black text-emerald-400">+$${formatMoney(cert.amount)}</span>
+                    </div>
+                `;
+                el.certificatesGrid.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // 14. HUD & HISTORY LOG UPDATE
+        // ==========================================
+        function addLogEntry(text, pnl = 0, type = 'INFO') {
+            if (state.tradeHistory.length === 0) {
+                el.tradeLogList.innerHTML = '';
+            }
+            state.tradeHistory.unshift({ text, pnl, type });
+
+            const row = document.createElement('div');
+            let colorClass = 'text-slate-300 border-slate-800';
+            if (type === 'WIN') colorClass = 'text-emerald-300 border-emerald-500/30 bg-emerald-500/5';
+            else if (type === 'PARTIAL') colorClass = 'text-amber-300 border-amber-500/30 bg-amber-500/5';
+            else if (type === 'LOSS') colorClass = 'text-rose-300 border-rose-500/30 bg-rose-500/5';
+            else if (type === 'WARN') colorClass = 'text-rose-200 border-rose-500/50 bg-rose-950/60 font-semibold';
+            else if (type === 'GOOD') colorClass = 'text-sky-300 border-sky-500/30 bg-sky-500/5';
+
+            row.className = `px-2.5 py-1.5 rounded-lg border ${colorClass} flex items-center justify-between gap-2 leading-snug`;
+            const pnlBadge = pnl !== 0
+                ? `<span class="mono font-bold shrink-0 ${pnl > 0 ? 'text-emerald-400' : 'text-rose-400'}">${formatSignedMoney(pnl)}</span>`
+                : '';
+            row.innerHTML = `<span>${text}</span>${pnlBadge}`;
+            el.tradeLogList.prepend(row);
+        }
+
+        function updateHUD() {
+            const t = I18N[currentLang];
+            const isEn = currentLang === 'en';
+            const cfg = getStageConfig(state.currentStageNum);
+            const daysDone = getStageDays(state.currentStageNum);
+            const weekend = isWeekend();
+            const winterMode = isMongoliaWinter(state.simDate);
+
+            const profit = state.balance - 100000;
+            const pnlPct = ((profit / 100000) * 100).toFixed(2);
+            const targetProgress = cfg.isFunded
+                ? Math.max(0, Math.min(100, (daysDone / 14) * 100))
+                : Math.max(0, Math.min(100, (profit / cfg.targetProfit) * 100));
+            const remaining = Math.max(0, cfg.targetBalance - state.balance);
+
+            const dailyLoss = Math.max(0, state.dayStartBalance - state.balance);
+            const dailyPct = Math.min(100, (dailyLoss / state.personalDailyLimit) * 100);
+            const dailyFloor = state.dayStartBalance - state.personalDailyLimit;
+
+            const overallLoss = Math.max(0, 100000 - state.balance);
+            const overallPct = Math.min(100, (overallLoss / 10000) * 100);
+
+            el.langLabel.textContent = t.langLabel;
+            el.headerSubtitle.innerHTML = t.headerSubtitle;
+            el.speedToggleBtn.textContent = t.speedLabel(state.timeScale);
+            el.dayLabelHud.textContent = t.dayLabel;
+            el.rulesBtn.textContent = t.rulesBtn;
+            el.dismissWarningBtn.textContent = t.dismissBtn;
+            el.lblBalance.textContent = t.lblBalance;
+            el.lblTarget.textContent = t.lblTarget;
+            el.lblRemaining.textContent = t.lblRemaining;
+            el.lblPersonalDaily.textContent = t.lblPersonalDaily;
+            el.lblDailyStop.textContent = t.lblDailyStop;
+            el.lblOverallLimit.textContent = t.lblOverallLimit;
+            el.lblFloor.textContent = t.lblFloor;
+            el.fiboSubInstruction.innerHTML = t.fiboSubInstruction;
+            el.sessionWaitSub.textContent = t.sessionWaitSub;
+            el.lblEntryHeader.textContent = t.lblEntryHeader;
+            el.lblMarketHeader.textContent = t.lblMarketHeader;
+            el.lblMarketHint.textContent = t.lblMarketHint;
+            el.lblLimitHeader.textContent = t.lblLimitHeader;
+            el.lblLimitHint.textContent = t.lblLimitHint;
+            el.lblLimitLevelSelect.textContent = t.lblLimitLevelSelect;
+            el.lblLimitRRSelect.textContent = t.lblLimitRRSelect;
+            el.btcBtnLabel.textContent = t.btcBtnLabel;
+            el.btcBtnSub.textContent = t.btcBtnSub;
+            el.skipBtnLabel.textContent = t.skipBtnLabel;
+            el.skipBtnSub.textContent = t.skipBtnSub;
+            el.endDayBtnLabel.textContent = t.endDayBtnLabel;
+            el.endDayBtnSub.textContent = t.endDayBtnSub;
+            el.withdrawBtnLabel.textContent = t.withdrawBtnLabel;
+            el.withdrawBtnSub.textContent = t.withdrawBtnSub;
+            el.lblHistoryHeader.textContent = t.lblHistoryHeader;
+            el.certsSectionTitle.textContent = t.certsSectionTitle;
+            el.certsSectionSub.textContent = t.certsSectionSub;
+            el.footerReminder.innerHTML = t.footerReminder;
+
+            el.stageBadge.textContent = isEn ? cfg.nameEn : cfg.nameMn;
+            el.stageDaysBadge.textContent = isEn
+                ? `Stage ${state.currentStageNum}: ${daysDone}/${cfg.minDaysRequired}d`
+                : `Шат ${state.currentStageNum}: ${daysDone}/${cfg.minDaysRequired} өдөр`;
+
+            el.realDateBadge.textContent = formatSystemDate(state.simDate);
+            const wkName = WEEKDAYS[currentLang][state.weekdayIndex];
+            el.weekdayBadge.textContent = wkName;
+            el.weekdayBadge.className = weekend
+                ? 'px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/50 text-[11px] font-extrabold text-amber-300'
+                : 'px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-500/40 text-[11px] font-extrabold text-sky-300';
+
+            el.dayCounter.textContent = state.dayCount;
+            el.dayMoodBadge.textContent = isEn ? state.dayCondition.labelEn : state.dayCondition.labelMn;
+            el.dayMoodBadge.className = state.dayCondition.isNoTradeDay
+                ? 'px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-[11px] font-bold text-amber-300'
+                : 'px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-emerald-300';
+
+            el.balanceDisplay.textContent = `$${formatMoney(state.balance)}`;
+            el.payoutSummarySub.textContent = isEn
+                ? `Payout: $${formatMoney(state.totalWithdrawn)} | Spread/Swap: -$${formatMoney(state.totalFeesPaid)}`
+                : `Таталт: $${formatMoney(state.totalWithdrawn)} | Spread/Swap: -$${formatMoney(state.totalFeesPaid)}`;
+
+            el.pnlPercentBadge.textContent = `${profit >= 0 ? '+' : ''}${pnlPct}%`;
+            el.pnlPercentBadge.className = `mono font-bold ${profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+            el.targetLabelText.textContent = cfg.targetPct;
+            el.targetValueDisplay.textContent = cfg.isFunded
+                ? `${daysDone} / 14d`
+                : `$${formatMoney(cfg.targetBalance)}`;
+            el.targetProgressBar.style.width = `${targetProgress}%`;
+            el.targetRemainingText.textContent = cfg.isFunded
+                ? `${Math.max(0, 14 - daysDone)}d left`
+                : `$${formatMoney(remaining)} (${daysDone}/${cfg.minDaysRequired}d)`;
+
+            el.personalDailyLossText.textContent = `$${formatMoney(dailyLoss)} / $2,000`;
+            el.personalDailyBar.style.width = `${dailyPct}%`;
+            el.personalDailyFloorText.textContent = `$${formatMoney(dailyFloor)}`;
+
+            el.maxLossAmountText.textContent = `$${formatMoney(overallLoss)} / $10,000`;
+            el.maxLossBar.style.width = `${overallPct}%`;
+
+            const weatherIcons = winterMode
+                ? ['☀️', '⛅', '🌨️', '❄️']
+                : ['☀️', '⛅', '🌧️', '⛈️'];
+            const weatherClasses = ['text-emerald-400', 'text-amber-300', 'text-cyan-300', 'text-rose-400'];
+            const sev = Math.min(3, state.weatherSeverity);
+            el.weatherIconHud.textContent = weatherIcons[sev];
+            el.weatherStatusHud.textContent = t.weatherStatus[sev];
+            el.weatherStatusHud.className = `font-semibold ${weatherClasses[sev]}`;
+            el.skyWeatherBadge.textContent = t.weatherSky(state.disciplineScore)[sev];
+
+            const pills = [el.pillAsia, el.pillLondon, el.pillNewYork];
+            pills.forEach((pill, i) => {
+                if (!weekend && i === state.sessionIdx) {
+                    pill.className = 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold flex items-center gap-1 bg-amber-500 text-slate-950 shadow';
+                } else if (!weekend && i < state.sessionIdx) {
+                    pill.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 bg-slate-800 text-slate-400';
+                } else {
+                    pill.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 text-slate-500';
+                }
+            });
+
+            el.weekendOverlayBox.classList.toggle('hidden', !weekend);
+
+            const curSession = SESSIONS[state.sessionIdx];
+            const maxScans = curSession.maxScans;
+            const scansLeft = Math.max(0, maxScans - state.scansUsedInSession);
+
+            el.currentSessionTitle.textContent = weekend
+                ? (isEn ? `${wkName} — WEEKEND (NO MAIN SESSION SCAN)` : `${wkName} — АМРАЛТЫН ӨДӨР (АЖИГЛАЛТГҮЙ)`)
+                : `${curSession.name} (${maxScans} scans) — ${t.sessionTimes[state.sessionIdx]}`;
+            el.scanQuotaBadge.textContent = t.scanQuota(scansLeft, maxScans);
+            el.sessionTradeCountBadge.textContent = t.entryQuota(state.tradesInCurrentSession);
+
+            if (state.isSessionWaiting) {
+                el.sessionWaitTitle.textContent = state.pendingNewDay
+                    ? (isEn ? `🌇 DAY ${state.dayCount} ENDING (30S) → NEXT DAY...` : `🌇 ӨДӨР ${state.dayCount} ДУУСАЖ БАЙНА (30С) → ДАРААГИЙН ӨДӨР...`)
+                    : (isEn ? `⏳ ${SESSIONS[state.pendingNextSessionIdx].name} IN 30S...` : `⏳ 30 СЕКУНД ГҮЙГЭЭД ${SESSIONS[state.pendingNextSessionIdx].name} РҮҮ ОРНО...`);
+            }
+
+            if (weekend) {
+                el.scanFiboBtn.disabled = true;
+                el.scanFiboBtnText.textContent = t.scanBtnWeekend;
+            } else if (state.isSessionWaiting) {
+                el.scanFiboBtn.disabled = true;
+                el.scanFiboBtnText.textContent = t.scanBtnWaitSession(state.sessionWaitRemaining.toFixed(0));
+            } else if (state.scanCooldownRemaining > 0) {
+                el.scanFiboBtn.disabled = true;
+                el.scanFiboBtnText.textContent = t.scanBtnCooldown(state.scanCooldownRemaining.toFixed(1), scansLeft);
+            } else if (scansLeft <= 0) {
+                el.scanFiboBtn.disabled = true;
+                el.scanFiboBtnText.textContent = t.scanBtnDone;
+            } else {
+                el.scanFiboBtn.disabled = false;
+                el.scanFiboBtnText.textContent = t.scanBtnReady(scansLeft, maxScans);
+            }
+
+            el.btcMicroBtn.disabled = state.gameEnded || state.isPaused || state.isSessionWaiting;
+            el.skipSessionBtn.disabled = state.gameEnded || state.isPaused || state.isSessionWaiting;
+            el.endDayBtn.disabled = state.gameEnded || state.isPaused || state.isSessionWaiting;
+
+            el.marketBuyBtn.disabled = weekend || state.isSessionWaiting;
+            el.marketSellBtn.disabled = weekend || state.isSessionWaiting;
+            el.limitBuyBtn.disabled = weekend || state.isSessionWaiting;
+            el.limitSellBtn.disabled = weekend || state.isSessionWaiting;
+
+            if (state.fiboScanned && state.currentSetup && !weekend) {
+                el.diagnosisIcon.textContent = state.currentSetup.type === 'SKIP' ? '🛑' : (state.currentSetup.direction === 'BUY' ? '📈' : '📉');
+                el.diagnosisTitle.textContent = isEn ? state.currentSetup.titleEn : state.currentSetup.titleMn;
+                el.diagnosisTitle.className = state.currentSetup.type === 'SKIP'
+                    ? 'text-xs font-extrabold text-rose-400'
+                    : (state.currentSetup.direction === 'BUY' ? 'text-xs font-extrabold text-emerald-400' : 'text-xs font-extrabold text-sky-400');
+                el.diagnosisSub.textContent = isEn ? state.currentSetup.descEn : state.currentSetup.descMn;
+                el.activeSetupTag.textContent = isEn ? state.currentSetup.shortTagEn : state.currentSetup.shortTagMn;
+            } else {
+                el.diagnosisIcon.textContent = weekend ? '🏖️' : '🕯️';
+                el.diagnosisTitle.textContent = weekend
+                    ? (isEn ? 'Weekend — Skip session (30s) or use BTC micro open/close' : 'Амралтын өдөр — Session алгасах (30с) эсвэл BTC багаар нээж/хаах')
+                    : t.defaultDiagTitle;
+                el.diagnosisTitle.className = 'text-xs font-extrabold text-slate-300';
+                el.diagnosisSub.textContent = weekend
+                    ? (isEn ? 'Click BTC Micro Open/Close or Skip Session (30s).' : 'BTC багаар нээх / хаах эсвэл Session алгасах (30с) дарна уу.')
+                    : t.defaultDiagSub;
+                el.activeSetupTag.textContent = weekend ? (isEn ? 'WEEKEND' : 'АМРАЛТ') : t.waitingStructureTag;
+            }
+
+            const winRate = state.totalTrades > 0
+                ? Math.round((state.winningTrades / state.totalTrades) * 100)
+                : 0;
+            el.winRateStat.textContent = `Win: ${winRate}% (${state.winningTrades}/${state.totalTrades})`;
+        }
+
+        // ==========================================
+        // 15. SKY CANVAS RENDERER (MONGOLIA WINTER SNOW & BLIZZARD)
+        // ==========================================
+        function spawnExplosion(x, y, color, count = 24) {
+            state.shockwaves.push({ x, y, r: 6, maxR: 54, alpha: 0.95, color });
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+                const speed = 55 + Math.random() * 145;
+                state.particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    r: 1.8 + Math.random() * 2.6,
+                    alpha: 1.0,
+                    decay: 1.3 + Math.random() * 0.8,
+                    color
+                });
+            }
+        }
+
+        function launchEnergyBeam(isHit, color, isLimitOrder, tagText) {
+            const startX = skyW * 0.16;
+            const startY = skyH - 40;
+            const endX = skyW * 0.80;
+            const endY = isHit ? skyH * 0.28 : skyH * 0.72;
+
+            spawnExplosion(startX, startY, isLimitOrder ? '#38bdf8' : '#fbbf24', 10);
+            state.energyBeams.push({
+                startX, startY, endX, endY,
+                progress: 0,
+                speed: isLimitOrder ? 2.4 : 1.85,
+                isHit, isLimitOrder, color, tagText,
+                exploded: false
+            });
+        }
+
+        function addFloatingText(text, x, y, color) {
+            state.floatingTexts.push({ text, x, y, color, alpha: 1.0, vy: -36 });
+        }
+
+        function drawSkyScene(dt) {
+            skyCtx.clearRect(0, 0, skyW, skyH);
+            state.dronePulse += dt * 4.5;
+            const winterMode = isMongoliaWinter(state.simDate);
+
+            const grad = skyCtx.createLinearGradient(0, 0, 0, skyH);
+            if (state.weatherSeverity >= 2) {
+                grad.addColorStop(0, winterMode ? '#0b192c' : '#090d16');
+                grad.addColorStop(1, winterMode ? '#1e3a5f' : '#1e293b');
+            } else if (isWeekend()) {
+                grad.addColorStop(0, '#0f172a');
+                grad.addColorStop(0.6, '#1e293b');
+                grad.addColorStop(1, winterMode ? '#38bdf8' : '#d97706');
+            } else if (state.sessionIdx === 0) {
+                grad.addColorStop(0, '#0f172a');
+                grad.addColorStop(0.6, '#1e3a5f');
+                grad.addColorStop(1, winterMode ? '#60a5fa' : '#f59e0b');
+            } else if (state.sessionIdx === 1) {
+                grad.addColorStop(0, '#0284c7');
+                grad.addColorStop(0.7, '#38bdf8');
+                grad.addColorStop(1, '#e0f2fe');
+            } else {
+                grad.addColorStop(0, '#1e1b4b');
+                grad.addColorStop(0.55, winterMode ? '#1d4ed8' : '#7c2d12');
+                grad.addColorStop(1, winterMode ? '#93c5fd' : '#f97316');
+            }
+            skyCtx.fillStyle = grad;
+            skyCtx.fillRect(0, 0, skyW, skyH);
+
+            if (state.sessionIdx !== 1 && state.weatherSeverity < 2) {
+                state.stars.forEach(s => {
+                    s.phase += dt * 2.5;
+                    const alpha = 0.35 + Math.sin(s.phase) * 0.35;
+                    skyCtx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.1, alpha)})`;
+                    skyCtx.beginPath();
+                    skyCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    skyCtx.fill();
+                });
+            }
+
+            const targetSunX = skyW * state.sunXRatio;
+            const sunArcY = skyH * 0.72 - Math.sin(state.sunXRatio * Math.PI) * (skyH * 0.48);
+            const sunAlpha = state.weatherSeverity >= 2 ? 0.25 : 0.95;
+
+            skyCtx.fillStyle = `rgba(254, 240, 138, ${sunAlpha})`;
+            skyCtx.beginPath();
+            skyCtx.arc(targetSunX, sunArcY, 18, 0, Math.PI * 2);
+            skyCtx.fill();
+
+            if (state.weatherSeverity >= 1) {
+                state.clouds.forEach(c => {
+                    c.x += c.speed * dt;
+                    if (c.x > skyW + 100) c.x = -120;
+                    skyCtx.fillStyle = state.weatherSeverity >= 2 ? 'rgba(51, 65, 85, 0.9)' : 'rgba(226, 232, 240, 0.65)';
+                    skyCtx.beginPath();
+                    skyCtx.arc(c.x, c.y, 22, 0, Math.PI * 2);
+                    skyCtx.arc(c.x + 24, c.y - 5, 28, 0, Math.PI * 2);
+                    skyCtx.arc(c.x + 52, c.y, 20, 0, Math.PI * 2);
+                    skyCtx.fill();
+                });
+            }
+
+            if (state.weatherSeverity >= 2) {
+                const blizzardMult = state.weatherSeverity >= 3 ? 2.4 : 1.0;
+                skyCtx.fillStyle = 'rgba(240, 249, 255, 0.92)';
+                state.snowFlakes.forEach(sn => {
+                    sn.phase += dt * 3.5;
+                    sn.y += sn.speedY * blizzardMult * dt;
+                    sn.x += (sn.driftX + Math.sin(sn.phase) * 18) * blizzardMult * dt;
+                    if (sn.y > skyH) {
+                        sn.y = -10;
+                        sn.x = Math.random() * skyW;
+                    }
+                    if (sn.x > skyW + 10) sn.x = -10;
+                    if (sn.x < -10) sn.x = skyW + 10;
+
+                    skyCtx.beginPath();
+                    skyCtx.arc(sn.x, sn.y, sn.r, 0, Math.PI * 2);
+                    skyCtx.fill();
+                });
+            }
+
+            if (state.lightningFlash > 0) {
+                skyCtx.fillStyle = `rgba(224, 242, 254, ${state.lightningFlash * 0.45})`;
+                skyCtx.fillRect(0, 0, skyW, skyH);
+                state.lightningFlash = Math.max(0, state.lightningFlash - dt * 2.5);
+            }
+
+            skyCtx.fillStyle = winterMode ? '#cbd5e1' : '#070b14';
+            skyCtx.fillRect(0, skyH - 26, skyW, 26);
+            if (winterMode) {
+                skyCtx.fillStyle = '#f8fafc';
+                skyCtx.fillRect(0, skyH - 28, skyW, 4);
+            }
+
+            const targetBoxX = skyW * 0.80;
+            const targetBoxY = skyH * 0.28;
+            const pulseR = 18 + Math.sin(state.dronePulse) * 2.5;
+
+            skyCtx.save();
+            skyCtx.translate(targetBoxX, targetBoxY);
+            skyCtx.rotate(state.dronePulse * 0.35);
+            skyCtx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+            skyCtx.lineWidth = 2;
+            skyCtx.setLineDash([7, 5]);
+            skyCtx.beginPath();
+            skyCtx.arc(0, 0, pulseR, 0, Math.PI * 2);
+            skyCtx.stroke();
+            skyCtx.restore();
+
+            skyCtx.fillStyle = '#34d399';
+            skyCtx.font = 'bold 10px "JetBrains Mono", monospace';
+            skyCtx.textAlign = 'center';
+            skyCtx.fillText('TP CORE (1:4 / 1:8)', targetBoxX, targetBoxY - 26);
+
+            const turretX = skyW * 0.16;
+            const turretY = skyH - 34;
+            skyCtx.fillStyle = '#1e293b';
+            skyCtx.strokeStyle = '#38bdf8';
+            skyCtx.lineWidth = 1.5;
+            skyCtx.beginPath();
+            skyCtx.arc(turretX, turretY + 4, 13, Math.PI, 0);
+            skyCtx.fill();
+            skyCtx.stroke();
+
+            skyCtx.fillStyle = '#fbbf24';
+            skyCtx.font = 'bold 10px "JetBrains Mono", monospace';
+            skyCtx.fillText('SNIPER RAILGUN', turretX, skyH - 9);
+
+            for (let i = state.energyBeams.length - 1; i >= 0; i--) {
+                const b = state.energyBeams[i];
+                b.progress += dt * b.speed;
+                const t = Math.min(1, b.progress);
+                const curX = b.startX + (b.endX - b.startX) * t;
+                const arc = b.isLimitOrder ? Math.sin(t * Math.PI) * 22 : Math.sin(t * Math.PI) * 52;
+                const curY = b.startY + (b.endY - b.startY) * t - arc;
+
+                skyCtx.save();
+                skyCtx.strokeStyle = b.color;
+                skyCtx.lineWidth = b.isLimitOrder ? 4 : 3;
+                skyCtx.beginPath();
+                skyCtx.moveTo(b.startX, b.startY);
+                skyCtx.lineTo(curX, curY);
+                skyCtx.stroke();
+
+                skyCtx.fillStyle = b.color;
+                skyCtx.font = 'bold 9px "JetBrains Mono", monospace';
+                skyCtx.textAlign = 'center';
+                skyCtx.fillText(b.tagText, curX, curY - 10);
+                skyCtx.restore();
+
+                if (t >= 1 && !b.exploded) {
+                    b.exploded = true;
+                    spawnExplosion(b.endX, b.endY, b.isHit ? '#34d399' : '#fb7185', b.isHit ? 24 : 14);
+                }
+                if (b.progress >= 1.15) state.energyBeams.splice(i, 1);
+            }
+
+            for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+                const sw = state.shockwaves[i];
+                sw.r += dt * 110;
+                sw.alpha -= dt * 1.8;
+                if (sw.alpha <= 0) { state.shockwaves.splice(i, 1); continue; }
+                skyCtx.save();
+                skyCtx.strokeStyle = sw.color;
+                skyCtx.globalAlpha = Math.max(0, sw.alpha);
+                skyCtx.lineWidth = 2.5;
+                skyCtx.beginPath();
+                skyCtx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+                skyCtx.stroke();
+                skyCtx.restore();
+            }
+
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 140 * dt;
+                p.alpha -= p.decay * dt;
+                if (p.alpha <= 0) { state.particles.splice(i, 1); continue; }
+                skyCtx.save();
+                skyCtx.fillStyle = p.color;
+                skyCtx.globalAlpha = Math.max(0, p.alpha);
+                skyCtx.beginPath();
+                skyCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                skyCtx.fill();
+                skyCtx.restore();
+            }
+
+            for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = state.floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.alpha -= dt * 0.72;
+                skyCtx.fillStyle = ft.color;
+                skyCtx.globalAlpha = Math.max(0, ft.alpha);
+                skyCtx.font = '900 18px "JetBrains Mono", monospace';
+                skyCtx.textAlign = 'center';
+                skyCtx.fillText(ft.text, ft.x, ft.y);
+                skyCtx.globalAlpha = 1;
+                if (ft.alpha <= 0) state.floatingTexts.splice(i, 1);
+            }
+        }
+
+        // ==========================================
+        // 16. MODAL & MAIN LOOP
+        // ==========================================
+        let modalCallback = null;
+
+        function showModal(icon, title, bodyHtml, btnText, onConfirm) {
+            el.modalIcon.textContent = icon;
+            el.modalTitle.textContent = title;
+            el.modalBody.innerHTML = bodyHtml;
+            el.modalActionBtn.textContent = btnText;
+            modalCallback = onConfirm;
+            el.modalOverlay.classList.remove('hidden');
+        }
+
+        function hideModal() {
+            el.modalOverlay.classList.add('hidden');
+            modalCallback = null;
+        }
+
+        el.modalActionBtn.addEventListener('click', () => {
+            if (modalCallback) modalCallback();
+            else hideModal();
+        });
+
+        const historyNavBtnEl = document.getElementById('historyNavBtn');
+        if (historyNavBtnEl) {
+            historyNavBtnEl.addEventListener('click', () => {
+                document.getElementById('tradeHistorySection').scrollIntoView({ behavior: 'smooth' });
+            });
+        }
+
+        el.certsBtn.addEventListener('click', () => {
+            document.getElementById('certificatesSection').scrollIntoView({ behavior: 'smooth' });
+        });
+
+        el.langToggleBtn.addEventListener('click', () => {
+            currentLang = currentLang === 'mn' ? 'en' : 'mn';
+            document.documentElement.lang = currentLang;
+            state.dayCondition = rollDailyCondition();
+            drawFiboChart();
+            renderTradeHistoryTable();
+            renderCertificates();
+            updateHUD();
+        });
+
+        el.scanFiboBtn.addEventListener('click', scanCurrentSessionFibo);
+        el.marketBuyBtn.addEventListener('click', () => executeOrder('MARKET', 'BUY', false));
+        el.marketSellBtn.addEventListener('click', () => executeOrder('MARKET', 'SELL', false));
+        el.limitBuyBtn.addEventListener('click', () => executeOrder('LIMIT', 'BUY', false));
+        el.limitSellBtn.addEventListener('click', () => executeOrder('LIMIT', 'SELL', false));
+        el.btcMicroBtn.addEventListener('click', executeBtcMicroOpenClose);
+        el.weekendBtcBtn.addEventListener('click', executeBtcMicroOpenClose);
+        el.skipSessionBtn.addEventListener('click', () => startSessionTransition(false));
+        el.weekendSkipBtn.addEventListener('click', () => startSessionTransition(false));
+        el.endDayBtn.addEventListener('click', () => startSessionTransition(true));
+        el.withdrawProfitBtn.addEventListener('click', withdrawStage3PlusProfit);
+
+        el.dismissWarningBtn.addEventListener('click', () => {
+            el.warningBanner.classList.add('hidden');
+        });
+
+        el.speedToggleBtn.addEventListener('click', () => {
+            state.timeScale = state.timeScale === 1 ? 5 : 1;
+            updateHUD();
+        });
+
+        el.muteBtn.addEventListener('click', () => {
+            sound.muted = !sound.muted;
+            el.muteBtn.textContent = sound.muted ? '🔇' : '🔊';
+        });
+
+        el.rulesBtn.addEventListener('click', () => {
+            const t = I18N[currentLang];
+            showModal('📜', t.rulesTitle, t.rulesBody, t.rulesBtnClose, () => hideModal());
+        });
+
+        let lastTimestamp = performance.now();
+
+        function mainLoop(now) {
+            const rawDt = Math.min(0.1, (now - lastTimestamp) / 1000);
+            lastTimestamp = now;
+            const scaledDt = rawDt * state.timeScale;
+
+            el.realClockBadge.textContent = formatSystemTime(new Date());
+
+            if (!state.isPaused && !state.gameEnded) {
+                if (state.scanCooldownRemaining > 0) {
+                    state.scanCooldownRemaining = Math.max(0, state.scanCooldownRemaining - scaledDt);
+                    updateHUD();
+                }
+
+                if (state.isSessionWaiting) {
+                    state.sessionWaitRemaining = Math.max(0, state.sessionWaitRemaining - scaledDt);
+                    el.sessionWaitTimerText.textContent = `${state.sessionWaitRemaining.toFixed(1)}${currentLang === 'en' ? 's' : 'с'}`;
+                    if (state.sessionWaitRemaining <= 0) {
+                        completeSessionTransition();
+                    }
+                }
+
+                state.liveCandleTickTimer += scaledDt;
+                if (state.liveCandleTickTimer >= 0.65) {
+                    state.liveCandleTickTimer = 0;
+                    if (!state.fiboScanned || state.isSessionWaiting || isWeekend()) {
+                        tickLiveCandles();
+                        drawFiboChart();
+                    }
+                }
+            }
+
+            drawSkyScene(rawDt);
+            requestAnimationFrame(mainLoop);
+        }
+
+        window.addEventListener('load', () => {
+            const now = new Date();
+            state.simDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            state.weekdayIndex = getMonFirstWeekdayIndex(now);
+            state.sessionIdx = getInitialSessionBySystemHour(now.getHours());
+            state.sunXRatio = SESSIONS[state.sessionIdx].sunProgress;
+            state.timeScale = 1;
+            state.dayCondition = rollDailyCondition();
+
+            const dateStr = formatSystemDate(state.simDate);
+            const wk = WEEKDAYS[currentLang][state.weekdayIndex];
+            el.tradeLogList.innerHTML = `<div class="text-slate-500 italic">Системийн бодит өдрөөр (${dateStr}, ${wk}) эхэллээ. Хурд: 1x (Default)...</div>`;
+
+            resizeCanvases();
+            renderTradeHistoryTable();
+            renderCertificates();
+            updateHUD();
+            requestAnimationFrame(mainLoop);
+        });
+    </script>
+</body>
+</html>
